@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "The back button of Android.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["core:app:allow-register-listener", "core:app:allow-remove-listener"]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "markdown-mkii",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ui/tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "test:app": "node --test --test-concurrency=1 tests/app.test.mjs tests/files.test.mjs",
+    "test:android": "node --test tests/android.mjs",
+    "notices": "node scripts/notices.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.1",
+    "playwright": "^1.66.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "@replit/codemirror-minimap": "^0.5.2",
+    "@tauri-apps/api": "^2.13.0",
+    "svelte": "^5.61.1"
+  }
+}

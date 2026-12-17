@@ -1,0 +1,46 @@
+[package]
+name = "mkii-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aes-gcm = "0.11.1"
+ammonia = "4.2.6"
+argon2 = "0.6.0"
+base64 = "0.23.1"
+chacha20poly1305 = "0.11.0"
+comrak = { version = "1.4", default-features = false }
+csv = { version = "1.4.0", default-features = false }
+encoding_rs = { version = "0.8.44", default-features = false, features = ["alloc"] }
+getrandom = "0.4.4"
+hkdf = "0.13.0"
+hmac = "0.13.0"
+jiff = "1.1.1"
+lru = "0.19.2"
+# Without the ELK layout, whose licence (EPL-2.0) does not go with ours.
+merman = { version = "0.12", default-features = false, features = ["all-diagrams", "svg", "layout-cytoscape", "layout-dagre"] }
+pbkdf2 = "0.13.0"
+percent-encoding = "2.3.2"
+ratex-layout = "0.1"
+ratex-parser = "0.1"
+ratex-svg = { version = "0.1.16", features = ["standalone", "embed-fonts"] }
+ratex-types = "0.1"
+rusqlite = { version = "0.44.0", features = ["bundled", "backup", "functions"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
+thiserror = "2.0.21"
+ts-rs = "12.0.1"
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-default-fancy"] }
+zeroize = "1.9.2"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true
