@@ -50,5 +50,11 @@
       "nsis": { "installMode": "currentUser", "languages": ["Italian", "English"], "displayLanguageSelector": false }
     },
     "android": { "minSdkVersion": 26 }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg5QjNGMzIzRUFGQkNERTMKUldUanpmdnFJL096aVFlVTJwOEgrWUp6OXh1byt1U05KMHFxQWVZN2tDWVk4L09FNUtpYW1nd2IK",
+      "requireSignedVersion": true
+    }
   }
 }

@@ -7,9 +7,10 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ui/tsconfig.json --fail-on-warnings",
     "test": "vitest run",
-    "test:app": "node --test --test-concurrency=1 tests/app.test.mjs tests/files.test.mjs",
+    "test:app": "node --test --test-concurrency=1 tests/app.test.mjs tests/files.test.mjs tests/many.test.mjs tests/update.test.mjs",
     "test:android": "node --test tests/android.mjs",
     "notices": "node scripts/notices.mjs",
+    "icons": "node scripts/icons.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

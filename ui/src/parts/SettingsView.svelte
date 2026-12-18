@@ -1,12 +1,15 @@
 <script lang="ts">
   import * as act from '../lib/actions';
+  import { launcherIcon } from '../lib/android';
   import { api, type Settings } from '../lib/api';
   import { app, type Page } from '../lib/app.svelte';
+  import appIcons from '../lib/appicons.json';
   import { commands, shortcut } from '../lib/commands.svelte';
   import { toasts } from '../lib/dialog.svelte';
   import { type Key, language, t } from '../lib/i18n.svelte';
   import type { IconName } from '../lib/icons';
   import { acceptable, combination, shown } from '../lib/keys';
+  import AppIcon from './AppIcon.svelte';
   import Icon from './Icon.svelte';
 
   const tel = $derived(app.kind === 'tel');
@@ -55,6 +58,19 @@
 
   $effect(() => () => (app.listening = null));
 
+  let appIcon = $state(launcherIcon.current());
+
+  function chooseIcon(id: string): void {
+    launcherIcon.choose(id);
+    appIcon = id;
+  }
+
+  /** Without a choice the channel is the one of the installed version. */
+  const channel = $derived(app.settings.updateChannel === 'auto' ? (app.version.includes('-') ? 'beta' : 'stable') : app.settings.updateChannel);
+  const updateHint = $derived(
+    app.update ? t('updateFound', { v: app.update.version }) : app.updates === 'checking' ? t('updateChecking') : app.updates === 'none' ? t('upToDate') : t('updateHint'),
+  );
+
   let oldHere = $state(false);
   $effect(() => {
     if (app.page === 'data') void api.oldFind().then((found) => (oldHere = found));
@@ -99,7 +115,7 @@
         <div class="sh"><button class="ib" aria-label={t('backToNotes')} onclick={() => (app.settingsOpen = false)}><Icon name="back" /></button><h2>{t('settings')}</h2></div>
       {/if}
       {#each pages as [id, name, icon] (id)}
-        <button class="si" class:on={id === app.page} aria-current={id === app.page ? 'page' : undefined} onclick={() => ((app.page = id), (app.pageOpen = true))}><Icon name={icon} /><span>{t(name)}</span></button>
+        <button class="si" class:on={id === app.page} class:news={id === 'about' && !!app.update} aria-current={id === app.page ? 'page' : undefined} onclick={() => ((app.page = id), (app.pageOpen = true))}><Icon name={icon} /><span>{t(name)}</span></button>
       {/each}
     </div>
   {/if}
@@ -122,6 +138,16 @@
               {/each}
             </div>
           </div>
+          {#if launcherIcon.available}
+            <h3 class="gt">{t('appIcon')}</h3>
+            <p class="mut none">{t('appIconHint')}</p>
+            <div class="aics" role="group" aria-label={t('appIcon')}>
+              {#each appIcons.icons as icon (icon.id)}
+                {@const name = t(`icon_${icon.id}` as Key)}
+                <button class:on={appIcon === icon.id} aria-pressed={appIcon === icon.id} aria-label={name} title={name} onclick={() => chooseIcon(icon.id)}><AppIcon {icon} /></button>
+              {/each}
+            </div>
+          {/if}
           <h3 class="gt">{t('lists')}</h3>
           {@render choice('density', t('density'), t('densityHint'), [['comoda', t('roomy')], ['compatta', t('compact')]])}
           {#if desktop}
@@ -193,7 +219,10 @@
               <button class="sw" class:on={app.vault.device} role="switch" aria-checked={app.vault.device} aria-label={t(desktop ? 'hello' : 'finger')} onclick={() => act.setDevice(!app.vault.device)}></button>
             </div>
           {/if}
-          {#if app.vault.configured}{@render button(t('recoverCode'), t('codeHint'), t('newCode'), act.newCode)}{/if}
+          {#if app.vault.configured}
+            {@render button(t('hintRow'), t('hintRowHint'), t(app.vault.hint ? 'hintChange' : 'hintSet'), act.setHint)}
+            {@render button(t('recoverCode'), t('codeHint'), t('newCode'), act.newCode)}
+          {/if}
           <h3 class="gt">{t('locking')}</h3>
           {@render choice('idleMinutes', t('autoLock'), t('autoLockHint'), [[1, '1'], [5, '5'], [15, '15'], [30, '30']])}
           <div class="sw-r">
@@ -202,6 +231,8 @@
           </div>
           {#if app.vault.configured}
             {@render button(t('session'), t(app.vault.unlocked ? 'isUnlocked' : 'isLocked'), t(app.vault.unlocked ? 'lockNow' : 'unlockNotes'), act.toggleLock)}
+            <h3 class="gt">{t('removePassword')}</h3>
+            {@render button(t('removePassword'), t('removePasswordHint'), t('removeButton'), act.removePassword, true)}
           {/if}
         {:else if app.page === 'data'}
           <h3 class="gt">{t('backupTitle')}</h3>
@@ -219,6 +250,20 @@
           {#if desktop}<div class="sw-r">{@render text(t('folder'), app.folder)}<button class="btn" onclick={() => act.copy(app.folder)}>{t('copy')}</button></div>{/if}
           <div class="sw-r">{@render text(t('privacy'), t('privacyText'))}</div>
           <div class="sw-r">{@render text(t('thirdParty'), t('thirdPartyText'))}</div>
+          <h3 class="gt">{t('updates')}</h3>
+          <div class="sw-r">
+            {@render text(t('newVersion'), updateHint)}
+            <button class="btn" disabled={app.updates === 'checking'} onclick={() => (app.update ? act.showUpdate() : act.checkUpdate())}>{t(app.update ? 'see' : 'checkNow')}</button>
+          </div>
+          {@render toggle('autoUpdate', t('autoUpdate'), t('autoUpdateHint'))}
+          <div class="sw-r">
+            {@render text(t('channel'), t('channelHint'))}
+            <div class="opt" role="group" aria-label={t('channel')}>
+              {#each ['stable', 'beta'] as const as value (value)}
+                <button class:on={channel === value} aria-pressed={channel === value} onclick={() => act.setChannel(value)}>{t(value === 'stable' ? 'stable' : 'beta')}</button>
+              {/each}
+            </div>
+          </div>
         {/if}
       </div>
     </div>

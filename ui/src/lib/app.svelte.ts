@@ -1,5 +1,5 @@
 /** What the app shows and the note that is open. Everything the user starts is in `actions.ts`. */
-import { api, type Look, type NewNote, type Note, type Outline, type Patch, type Settings, type State, type Vault, type VaultStatus } from './api';
+import { api, type Look, type NewNote, type Note, type Offer, type Outline, type Patch, type Settings, type State, type Vault, type VaultStatus } from './api';
 import { dialogs, toasts } from './dialog.svelte';
 import { NoteEditor } from './editor';
 import { language, problem, t } from './i18n.svelte';
@@ -9,7 +9,10 @@ export type Section = 'all' | 'favorites' | 'archive' | 'trash' | `cat:${string}
 export type View = 'write' | 'split' | 'read' | 'board';
 export type PanelTab = 'outline' | 'links' | 'versions' | 'details';
 export type Page = 'look' | 'editor' | 'writing' | 'preview' | 'export' | 'keys' | 'labels' | 'security' | 'data' | 'about';
-export type Menu = 'new' | 'headings' | 'insert' | 'more' | 'card' | null;
+export type Menu = 'new' | 'headings' | 'insert' | 'more' | 'card' | 'bulk' | null;
+
+/** The colours a note can have. The first is none. */
+export const COLOURS = ['', 'rosso', 'arancio', 'giallo', 'verde', 'turchese', 'blu', 'viola', 'rosa'] as const;
 
 const NOTHING: Outline = { headings: [], tasks: [], words: 0, chars: 0 };
 
@@ -28,9 +31,15 @@ class App {
   device = $state(false);
   version = $state('');
   folder = $state('');
+  /** The newer version the last check found. */
+  update = $state.raw<Offer | null>(null);
+  /** `checking` while GitHub is asked, `none` when it answered that nothing is newer. */
+  updates = $state<'unknown' | 'checking' | 'none'>('unknown');
+  /** How much of the new version has arrived, from 0 to 100. */
+  downloaded = $state<number | null>(null);
   settings = $state<Settings>({} as Settings);
   defaults = {} as Settings;
-  vault = $state.raw<VaultStatus>({ configured: false, unlocked: false, hideDetails: false, device: false });
+  vault = $state.raw<VaultStatus>({ configured: false, unlocked: false, hideDetails: false, device: false, hint: false });
   notes = $state.raw<Note[]>([]);
 
   // The window
@@ -212,6 +221,12 @@ class App {
       return;
     }
     await this.load(id);
+  }
+
+  /** Reads the open note again when it is one of `ids`. Protecting a note, or the opposite, rewrites its links to the
+   *  attachments, and a note that was locked may have become readable. */
+  async reread(ids: string[]): Promise<void> {
+    if (this.id && ids.includes(this.id) && (this.status === 'ready' || this.status === 'locked')) await this.load(this.id);
   }
 
   /** The note and its text change together: until then what is typed belongs to the note before. */

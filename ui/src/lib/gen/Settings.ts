@@ -11,4 +11,12 @@ idleMinutes: number,
 /**
  * Shortcuts changed by the user, by command.
  */
-shortcuts: { [key in string]: string }, view: 'write' | 'split' | 'read', };
+shortcuts: { [key in string]: string }, view: 'write' | 'split' | 'read', 
+/**
+ * Looks for a new version when the app starts.
+ */
+autoUpdate: boolean, 
+/**
+ * `auto` follows the installed version: a beta looks for betas.
+ */
+updateChannel: 'auto' | 'stable' | 'beta', };

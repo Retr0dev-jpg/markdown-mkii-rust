@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/icons.mjs. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_a02" />
+    <foreground android:drawable="@drawable/ic_a02" />
+    <monochrome android:drawable="@drawable/ic_mono_hand" />
+</adaptive-icon>

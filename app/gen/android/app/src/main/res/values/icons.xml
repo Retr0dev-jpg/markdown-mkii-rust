@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/icons.mjs. -->
+<resources>
+    <color name="ic_a01">#EEF0F1</color>
+    <color name="ic_a02">#1F282D</color>
+    <color name="ic_a03">#000000</color>
+    <color name="ic_a04">#F5DF74</color>
+    <color name="ic_a05">#006461</color>
+    <color name="ic_a06">#265DA4</color>
+    <color name="ic_a07">#82365E</color>
+    <color name="ic_a08">#A74732</color>
+    <color name="ic_a09">#E8F3F2</color>
+    <color name="ic_a10">#E8F1FC</color>
+    <color name="ic_a11">#F9ECF2</color>
+    <color name="ic_a12">#FCECE8</color>
+    <color name="ic_o01">#EEF0F1</color>
+    <color name="ic_o02">#EEF0F1</color>
+    <color name="ic_o03">#EEF0F1</color>
+    <color name="ic_o04">#EEF0F1</color>
+    <color name="ic_o05">#1F282D</color>
+    <color name="ic_o06">#000000</color>
+    <color name="ic_o07">#A74732</color>
+    <color name="ic_o08">#006461</color>
+</resources>

@@ -15,7 +15,13 @@
   let busy = $state(false);
   let box: HTMLElement;
 
-  const ready = $derived((question.fields ?? []).every((f) => values[f.key]?.trim()));
+  const ready = $derived((question.fields ?? []).every((f) => f.optional || values[f.key]?.trim()));
+
+  let more = $state('');
+
+  async function showMore(): Promise<void> {
+    more = (await question.more?.read().catch(() => '')) ?? '';
+  }
 
   async function submit(e: SubmitEvent): Promise<void> {
     e.preventDefault();
@@ -61,7 +67,7 @@
 </script>
 
 <div class="veil">
-  <div class="dlg" class:wide={question.html !== undefined} role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="dlg-title" bind:this={box} onkeydown={keydown}>
+  <div class="dlg" class:wide={question.html !== undefined} class:brief={question.brief} role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="dlg-title" bind:this={box} onkeydown={keydown}>
   <form onsubmit={submit}>
     <h2 id="dlg-title">{question.title}</h2>
     {#if question.text}<p>{question.text}</p>{/if}
@@ -75,10 +81,16 @@
         {#if f.kind === 'area'}
           <textarea rows="8" spellcheck="false" bind:value={values[f.key]} disabled={busy}></textarea>
         {:else}
-          <input type={f.kind === 'password' ? 'password' : 'text'} autocomplete="off" spellcheck="false" autocapitalize="off" bind:value={values[f.key]} disabled={busy} />
+          <input type={f.kind === 'password' ? 'password' : 'text'} autocomplete="off" spellcheck="false" autocapitalize="off" maxlength={f.max} bind:value={values[f.key]} disabled={busy} />
         {/if}
       </label>
     {/each}
+    {#if more}
+      <p class="more">{more}</p>
+    {:else if question.more}
+      <button type="button" class="plain more" onclick={showMore}>{question.more.label}</button>
+    {/if}
+    {#if busy && question.status}<p class="mut" role="status">{question.status()}</p>{/if}
     {#if wrong}<div class="warn" role="alert">{wrong}</div>{/if}
     <div class="acts">
       {#if question.cancel !== null}<button type="button" class="btn no" disabled={busy} onclick={() => dialogs.close(false)}>{question.cancel ?? t('cancel')}</button>{/if}

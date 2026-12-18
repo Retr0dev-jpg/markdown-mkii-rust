@@ -13,8 +13,21 @@ const PORT = 9333;
 const root = fileURLToPath(new URL('..', import.meta.url));
 const program = process.env.MKII_APP ?? ['release', 'debug'].map((kind) => join(root, 'target', kind, 'markdown-mkii.exe')).find(existsSync);
 
+/** A debug build listens to `MKII_UPDATE_URL`, so the tests can stand in for GitHub. */
+export const debug = /[\\/]debug[\\/]/.test(program ?? '');
+
 export const newFolder = () => mkdtempSync(join(tmpdir(), 'mkii-test-'));
-export const removeFolder = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+/** The web view lets go of its files a moment after the app is gone. */
+export async function removeFolder(dir) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      if (tries === 40) throw error;
+      await wait(250);
+    }
+  }
+}
 
 async function until(what, test, time = 30_000) {
   for (const end = Date.now() + time; Date.now() < end; await wait(100)) {

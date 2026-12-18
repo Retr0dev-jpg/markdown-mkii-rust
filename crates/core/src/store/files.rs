@@ -105,6 +105,24 @@ pub(super) fn convert(db: &Connection, vault: &Unlocked, rowid: i64, seal: bool)
     Ok(renamed)
 }
 
+/// Decrypts where they are the attachments that are still encrypted, when the password goes away.
+/// Those that no note uses are deleted: nothing could read them again.
+pub(super) fn open_rest(db: &Connection, vault: &Unlocked) -> Result<()> {
+    db.execute("DELETE FROM file WHERE protected = 1 AND uid NOT IN (SELECT file FROM file_ref)", [])?;
+    let ids = {
+        let mut q = db.prepare("SELECT uid FROM file WHERE protected = 1")?;
+        q.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?
+    };
+    for id in ids {
+        let (info, data) = read(db, Some(vault), &id)?;
+        db.execute(
+            "UPDATE file SET name = ?2, mime = ?3, size = ?4, protected = 0, data = ?5 WHERE uid = ?1",
+            params![id, info.name, info.mime, data.len() as i64, data],
+        )?;
+    }
+    Ok(())
+}
+
 pub(super) fn rename(text: &str, renamed: &HashMap<String, String>) -> String {
     let mut text = text.to_owned();
     for (old, new) in renamed {

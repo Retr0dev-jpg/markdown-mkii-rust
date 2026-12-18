@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/icons.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.69" android:scaleY="0.69" android:translateX="20.88" android:translateY="20.88">
+        <group android:translateX="-2" android:translateY="-2"><group android:translateX="4.5" android:translateY="4.5"><path android:pathData="M40 51a13.5 13.5 0 0 1 0-27h6v27zM47 24h5.5a2 2 0 0 1 2 2v44a2 2 0 0 1-2 2h-5.5a2 2 0 0 1-2-2v-44a2 2 0 0 1 2-2zM62 24h5.5a2 2 0 0 1 2 2v44a2 2 0 0 1-2 2h-5.5a2 2 0 0 1-2-2v-44a2 2 0 0 1 2-2zM47 24h20.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2h-20.5a2 2 0 0 1-2-2v-5.5a2 2 0 0 1 2-2z" android:fillColor="#e3674c" /></group><path android:pathData="M40 51a13.5 13.5 0 0 1 0-27h6v27zM47 24h5.5a2 2 0 0 1 2 2v44a2 2 0 0 1-2 2h-5.5a2 2 0 0 1-2-2v-44a2 2 0 0 1 2-2zM62 24h5.5a2 2 0 0 1 2 2v44a2 2 0 0 1-2 2h-5.5a2 2 0 0 1-2-2v-44a2 2 0 0 1 2-2zM47 24h20.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2h-20.5a2 2 0 0 1-2-2v-5.5a2 2 0 0 1 2-2z" android:fillColor="#ffffff" /></group>
+    </group>
+</vector>

@@ -1,5 +1,5 @@
 /** The commands of the Rust side, with their types. Errors arrive as `{ code, message }`. */
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 
 import type { Accent } from './gen/Accent';
 import type { Hit } from './gen/Hit';
@@ -49,6 +49,16 @@ export interface Look {
   remoteImages: boolean;
 }
 
+/** A version newer than the installed one. */
+export interface Offer {
+  version: string;
+  beta: boolean;
+  /** What changed, in Markdown. */
+  notes: string;
+  /** The app can install it by itself. */
+  direct: boolean;
+}
+
 export interface Failure {
   code: string;
   message: string;
@@ -81,11 +91,14 @@ export const api = {
   csvTable: (csv: string) => invoke<string>('csv_table', { csv }),
 
   touch: () => invoke<void>('touch'),
-  vaultSetup: (password: string) => invoke<Vault>('vault_setup', { password }),
+  vaultSetup: (password: string, hint: string) => invoke<Vault>('vault_setup', { password, hint }),
   vaultUnlock: (password: string) => invoke<Vault>('vault_unlock', { password }),
   vaultUnlockDevice: (reason: string, cancel: string) => invoke<Vault>('vault_unlock_device', { reason, cancel }),
-  vaultRecover: (code: string, password: string) => invoke<Vault>('vault_recover', { code, password }),
-  vaultChange: (old: string, password: string) => invoke<Vault>('vault_change', { old, password }),
+  vaultRecover: (code: string, password: string, hint: string) => invoke<Vault>('vault_recover', { code, password, hint }),
+  vaultChange: (old: string, password: string, hint: string) => invoke<Vault>('vault_change', { old, password, hint }),
+  vaultHint: () => invoke<string | null>('vault_hint'),
+  vaultSetHint: (password: string, hint: string) => invoke<Vault>('vault_set_hint', { password, hint }),
+  vaultRemove: (password: string) => invoke<Vault>('vault_remove', { password }),
   vaultNewCode: (password: string) => invoke<Vault>('vault_new_code', { password }),
   vaultLock: () => invoke<Vault>('vault_lock'),
   vaultHide: (hide: boolean) => invoke<Vault>('vault_hide', { hide }),
@@ -109,6 +122,14 @@ export const api = {
   oldPick: (found: boolean) => invoke<OldArchive | null>('old_archive_pick', { found }),
   oldImport: (secret: string | null) => invoke<{ report: ImportReport; notes: Note[] }>('old_archive_import', { secret }),
   oldCancel: () => invoke<void>('old_archive_cancel'),
+
+  updateCheck: (quiet: boolean) => invoke<Offer | null>('update_check', { quiet }),
+  updateInstall: (step: (done: number, total: number | null) => void) => {
+    const progress = new Channel<{ done: number; total: number | null }>();
+    progress.onmessage = ({ done, total }) => step(done, total);
+    return invoke<void>('update_install', { progress });
+  },
+  updatePage: () => invoke<void>('update_page'),
 
   openUrl: (url: string) => invoke<void>('open_url', { url }),
   share: (title: string, text: string) => invoke<void>('share', { title, text }),

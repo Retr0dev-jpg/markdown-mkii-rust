@@ -87,7 +87,7 @@ export const commands: Command[] = [
   { id: 'number', name: 'numberHeadings', icon: 'nums', run: () => act.rewrite('number'), when: 'text' },
   { id: 'format', name: 'format', icon: 'pen', keys: 'Ctrl+Shift+I', run: () => act.rewrite('format'), when: 'text' },
   { id: 'duplicate', name: 'duplicate', icon: 'copy', run: only(act.duplicate), when: 'note' },
-  { id: 'protect', name: 'protect', icon: 'lock', run: only(act.protect), when: 'note' },
+  { id: 'protect', name: 'protect', icon: 'lock', run: only((n) => act.protect([n])), when: 'note' },
   { id: 'history', name: 'history', icon: 'clock', run: panel, when: 'note' },
   { id: 'lock', name: 'lockNotes', icon: 'lock', run: act.lock },
   { id: 'exportMarkdown', name: 'exportMarkdown', icon: 'share', run: only((n) => act.exportMarkdown([n])), when: 'note' },

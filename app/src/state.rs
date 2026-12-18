@@ -14,6 +14,7 @@ use mkii_core::{
     legacy::Legacy,
     settings::Settings,
     store::{Store, now},
+    update::Update,
 };
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -27,6 +28,8 @@ pub struct State {
     pub legacy: Mutex<Option<Legacy>>,
     /// Files dropped on the window and not used yet. The interface knows only their names.
     pub dropped: Mutex<Vec<PathBuf>>,
+    /// The newer version the last check found. The interface never sees its addresses.
+    pub update: Mutex<Option<Update>>,
 }
 
 /// A panic in the middle of a command rolls its transaction back, so the archive is still good.
@@ -43,6 +46,7 @@ impl State {
             idle: AtomicI64::new(0),
             legacy: Mutex::new(None),
             dropped: Mutex::new(Vec::new()),
+            update: Mutex::new(None),
         };
         let settings = Settings::read(lock(&state.store).settings().ok().flatten().as_deref());
         state.apply(&settings);
@@ -67,11 +71,23 @@ impl State {
     }
 }
 
+/// The page is loaded while `setup` still opens the archive, and on a slow phone it asks first: its
+/// commands wait here instead of failing.
+fn opened(app: &AppHandle) -> Result<tauri::State<'_, State>> {
+    for _ in 0..3000 {
+        if let Some(state) = app.try_state() {
+            return Ok(state);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Err(Error::Invalid("the archive did not open".into()))
+}
+
 /// Runs `work` on the archive, away from the thread of the interface.
 pub async fn with<T: Send + 'static>(app: &AppHandle, work: impl FnOnce(&mut Store) -> Result<T> + Send + 'static) -> Result<T> {
     let app = app.clone();
     background(move || {
-        let state = app.state::<State>();
+        let state = opened(&app)?;
         let mut store = lock(&state.store);
         state.expire(&app, &mut store);
         work(&mut store)

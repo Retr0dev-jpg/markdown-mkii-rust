@@ -3,6 +3,8 @@ interface AndroidScreen {
   bars: () => string;
   dark: (on: boolean) => void;
   secret: (on: boolean) => void;
+  icon: () => string;
+  setIcon: (id: string) => void;
 }
 
 const screen = (globalThis as { androidScreen?: AndroidScreen }).androidScreen;
@@ -21,4 +23,11 @@ export const systemBars = {
   },
   dark: (on: boolean) => screen?.dark(on),
   secret: (on: boolean) => screen?.secret(on),
+};
+
+/** The icon of the app in the launcher. The new one appears when the app leaves the screen. */
+export const launcherIcon = {
+  available: Boolean(screen),
+  current: () => screen?.icon() ?? '',
+  choose: (id: string) => screen?.setIcon(id),
 };

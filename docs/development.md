@@ -56,6 +56,10 @@ it: without it nobody can update an installed app. The Windows installer is not 
 `npm run test:app` uses the app in `target`, release first. Build one with `npm run tauri build -- --no-bundle`, adding
 `--debug` for a quicker build, or give its path in `MKII_APP`. `MKII_SHOTS` is a folder for pictures of the failures.
 
+The tests of the updates run only on a debug build: it reads the releases from the address in `MKII_UPDATE_URL`, where
+the tests put a small server in the place of GitHub. One of them offers an installer with a made-up signature, which the
+app must refuse. A debug build and an app with `MKII_DATA_DIR` never look for a new version by themselves.
+
 `npm run test:android` **deletes the data of the app on that device**. It needs a debug package, already installed, a
 phone-sized screen and the keyboard of Google:
 
@@ -71,11 +75,15 @@ play the finger with `adb emu finger touch 1`.
 ## The Android project
 
 `app/gen/android` was created by Tauri and then changed, so do not create it again. Ours are `MainActivity.kt` (system bars,
-keyboard, protected screen), the version in `build.gradle.kts`, the manifest (no cloud backup), the icon, the colours and
-`data_rules.xml`.
+keyboard, protected screen, the icon in the launcher, the start of an update), the version in `build.gradle.kts`, the
+manifest (no cloud backup, one `<activity-alias>` for each icon), the icons, the colours and `data_rules.xml`.
 
-`npx tauri icon` would write its own Android icons over ours: after changing `app/icons/app.svg`, update
-`drawable/icon_front.xml` by hand.
+## Icons
+
+`ui/src/lib/appicons.json` has the two signs and the twenty colourings. `npm run icons` writes everything else from it:
+`app/icons` for Windows, and for Android the drawables, the colours and the `<activity-alias>` entries of the manifest.
+Do not run `tauri icon` by hand: it would leave its own Android icons beside ours. The first entry of the list is the
+icon of a new installation; on Android the settings offer the others.
 
 ## Releases
 
@@ -87,9 +95,27 @@ text of that version from `CHANGELOG.md`. To make a release:
 2. Add a section with the same number at the top of `CHANGELOG.md`. Without it the build stops.
 3. Run `cargo check`, which writes the version in `Cargo.lock`, and push to `main`.
 
+A version like `1.2.3-beta.4` is published as a pre-release: only the apps on the beta channel are offered it. `1.2.3` is
+for everyone. On Android a beta counts less than its finished version, and at most 98 betas fit before it.
+
 The Android package is signed with the key in the `ANDROID_KEYSTORE` secret, in base64. It must never change: a phone
-refuses an update signed with another key. For now it is a debug key, whose password is `android`; for a key with another
-password add the `ANDROID_KEYSTORE_PASSWORD` secret.
+refuses an update signed with another key. Its password is in the `ANDROID_KEYSTORE_PASSWORD` secret. Only 0.1.0 was
+signed with a debug key.
+
+### The key of the updater
+
+The Windows app installs a new version only if its installer is signed with the key whose public half is in
+`app/tauri.conf.json`, under `plugins.updater.pubkey`. Without one the app only opens the page of the release. A fork
+needs its own pair:
+
+1. `npm run tauri signer generate -- -w <a file outside the repository>`, with a password.
+2. Put the public key it prints in `plugins.updater.pubkey`.
+3. Save the content of the private file in the `TAURI_SIGNING_PRIVATE_KEY` secret and its password in
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+With the secret the build signs the installer and the release gets `latest.json`, which the app reads. Keep a copy of the
+private key: installed apps refuse an installer signed with another one. Android needs none of this: the system checks
+the key of the package.
 
 ## Third parties
 

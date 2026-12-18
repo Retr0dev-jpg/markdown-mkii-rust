@@ -4,6 +4,7 @@
 
   import { toggleLock, windowControls } from '../lib/actions';
   import { app } from '../lib/app.svelte';
+  import appIcons from '../lib/appicons.json';
   import { search, shortcut } from '../lib/commands.svelte';
   import { language, t } from '../lib/i18n.svelte';
   import { shown } from '../lib/keys';
@@ -36,7 +37,7 @@
 <header class="top" class:slim data-tauri-drag-region="deep">
   <div class="tl">
     {#if !slim}<button class="ib" aria-label={t('toggleSidebar')} title={t('toggleSidebar')} onclick={side}><Icon name="menu" /></button>{/if}
-    <svg class="mk" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" /><path d="M6 17.5V9l3.8 4.4L13.6 9v8.5M19 8.5v8M16.4 14.2l2.6 2.8 2.6-2.8" /></svg>
+    <svg class="mk" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="26" /><path d={appIcons.signs.hand} /></svg>
     <span>Markdown MkII</span>
   </div>
   {#if !slim}
@@ -45,7 +46,7 @@
   <span class="sp"></span>
   {#if !slim}
     <button class="btn gh" onclick={toggleLock}><Icon name={app.vault.unlocked ? 'unlock' : 'lock'} /><span>{t(app.vault.unlocked ? 'lockNotes' : 'unlockNotes')}</span></button>
-    <button class="ib" class:on={app.settingsOpen} aria-label={t('settings')} title={t('settings')} onclick={() => (app.settingsOpen = !app.settingsOpen)}><Icon name="sliders" /></button>
+    <button class="ib" class:on={app.settingsOpen} class:news={!!app.update} aria-label={t('settings')} title={t('settings')} onclick={() => (app.settingsOpen = !app.settingsOpen)}><Icon name="sliders" /></button>
   {/if}
   {#if !app.mobile}
     <div class="wb">

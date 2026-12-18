@@ -232,7 +232,7 @@ fn protected_text_never_stays_on_disk() {
     assert!(words.iter().any(|w| on_disk(&store, w)));
 
     assert!(matches!(store.protect(&ids(&[&n]), true), Err(Error::Locked)));
-    store.setup_vault(PASSWORD).unwrap();
+    store.setup_vault(PASSWORD, "").unwrap();
     let sealed = store.protect(&ids(&[&n]), true).unwrap().remove(0);
     for word in words {
         assert!(!on_disk(&store, word), "{word}");
@@ -276,7 +276,7 @@ fn a_shared_attachment_stays_readable_in_the_other_note() {
     assert!(link.starts_with("![foto.png](attachment:"));
     let a = store.save(&a.id, a.rev, &format!("# A\n\n{link}")).unwrap();
     let b = add(&mut store, &format!("# B\n\n{link}"));
-    store.setup_vault(PASSWORD).unwrap();
+    store.setup_vault(PASSWORD, "").unwrap();
     store.protect(&ids(&[&a]), true).unwrap();
     store.lock();
     let file = crate::markdown::facts(&store.read(&b.id).unwrap().text).files.remove(0);
@@ -286,7 +286,7 @@ fn a_shared_attachment_stays_readable_in_the_other_note() {
 #[test]
 fn hidden_details_come_back_only_when_unlocked() {
     let (dir, mut store) = open();
-    store.setup_vault(PASSWORD).unwrap();
+    store.setup_vault(PASSWORD, "").unwrap();
     let n = store
         .create(&NewNote {
             text: "# Titoloriservato\n\ncorpo".into(),
@@ -326,19 +326,19 @@ fn hidden_details_come_back_only_when_unlocked() {
 #[test]
 fn the_vault_opens_in_every_declared_way_and_no_other() {
     let (_dir, mut store) = open();
-    assert!(matches!(store.setup_vault("corta"), Err(Error::WeakPassword)));
+    assert!(matches!(store.setup_vault("corta", ""), Err(Error::WeakPassword)));
     assert!(matches!(store.unlock(PASSWORD), Err(Error::NoVault)));
-    let code = store.setup_vault(PASSWORD).unwrap();
-    assert!(matches!(store.setup_vault(PASSWORD), Err(Error::VaultExists)));
+    let code = store.setup_vault(PASSWORD, "").unwrap();
+    assert!(matches!(store.setup_vault(PASSWORD, ""), Err(Error::VaultExists)));
     let n = store.create(&NewNote { text: "segreto".into(), protected: Some(true), ..Default::default() }).unwrap();
 
-    store.change_password(PASSWORD, "un'altra frase lunga").unwrap();
+    store.change_password(PASSWORD, "un'altra frase lunga", "").unwrap();
     store.lock();
     assert!(matches!(store.unlock(PASSWORD), Err(Error::WrongSecret)));
-    let next = store.recover(&code.to_lowercase(), PASSWORD).unwrap();
+    let next = store.recover(&code.to_lowercase(), PASSWORD, "").unwrap();
     assert_eq!(store.read(&n.id).unwrap().text, "segreto");
     store.lock();
-    assert!(matches!(store.recover(&code, "una terza frase"), Err(Error::WrongSecret)), "a used code stops working");
+    assert!(matches!(store.recover(&code, "una terza frase", ""), Err(Error::WrongSecret)), "a used code stops working");
     assert!(!store.vault_status().unwrap().unlocked);
     store.unlock(PASSWORD).unwrap();
     let last = store.new_recovery_code(PASSWORD).unwrap();
@@ -355,9 +355,90 @@ fn the_vault_opens_in_every_declared_way_and_no_other() {
 }
 
 #[test]
+fn the_hint_is_readable_while_locked_and_never_holds_the_password() {
+    let (_dir, mut store) = open();
+    assert!(matches!(store.setup_vault(PASSWORD, "la mia è Una Frase lunga, ecco"), Err(Error::HintReveals)));
+    assert!(matches!(store.setup_vault(PASSWORD, "frase  lunga"), Err(Error::HintReveals)), "a piece of the password");
+    store.setup_vault(PASSWORD, "").unwrap();
+    assert!(!meta_get(&store.db, "vault").unwrap().unwrap().contains("hint"), "without a hint the record is the one of 0.1.0");
+    assert!(!store.vault_status().unwrap().hint);
+
+    store.lock();
+    assert!(matches!(store.set_hint("sbagliata del tutto", "altro"), Err(Error::WrongSecret)));
+    assert!(matches!(store.set_hint(PASSWORD, &"x".repeat(vault::MAX_HINT + 1)), Err(Error::Invalid(_))));
+    store.set_hint(PASSWORD, "  quella   del quaderno ").unwrap();
+    assert!(store.vault_status().unwrap().hint && !store.vault_status().unwrap().unlocked);
+    assert_eq!(store.hint().unwrap().as_deref(), Some("quella del quaderno"));
+
+    store.change_password(PASSWORD, "un'altra frase lunga", "").unwrap();
+    assert_eq!(store.hint().unwrap(), None, "the hint of the old password goes with it");
+    let code = store.new_recovery_code("un'altra frase lunga").unwrap();
+    store.recover(&code, PASSWORD, "sul quaderno blu").unwrap();
+    assert_eq!(store.hint().unwrap().as_deref(), Some("sul quaderno blu"));
+    store.set_hint(PASSWORD, " ").unwrap();
+    assert!(!store.vault_status().unwrap().hint);
+}
+
+#[test]
+fn removing_the_password_gives_every_note_back_in_the_clear() {
+    let (_dir, mut store) = open();
+    store.setup_vault(PASSWORD, "sul quaderno").unwrap();
+    let plain = add(&mut store, "# Aperta");
+    let n = add(&mut store, "# Banca\n\nprimasegreta #conti");
+    age(&store, &n, 60);
+    let n = store.save(&n.id, n.rev, "# Banca\n\nsecondasegreta #conti").unwrap();
+    let link = store.attach(&n.id, "estratto.txt", b"contenutoallegato").unwrap();
+    let n = store.save(&n.id, n.rev, &format!("# Banca\n\nsecondasegreta #conti {link}")).unwrap();
+    let gone = add(&mut store, "# Buttata\n\ntesto");
+    store.patch(&ids(&[&gone]), &Patch { state: Some(State::Trash), ..Default::default() }).unwrap();
+    store.protect(&ids(&[&n, &gone]), true).unwrap();
+    store.set_hide_details(true).unwrap();
+    // An open note that points to the encrypted attachment of another.
+    let sealed = crate::markdown::facts(&store.read(&n.id).unwrap().text).files.remove(0);
+    let borrower = add(&mut store, &format!("# Prestito\n\n[x]({}{sealed})", crate::markdown::FILE_SCHEME));
+    let device = store.enable_device().unwrap();
+    store.lock();
+    assert!(!store.file_available(&sealed));
+
+    assert!(matches!(store.remove_vault("sbagliata del tutto"), Err(Error::WrongSecret)));
+    assert!(store.note(&n.id).unwrap().protected, "a wrong password changes nothing");
+    store.remove_vault(PASSWORD).unwrap();
+
+    let status = store.vault_status().unwrap();
+    assert!(!status.configured && !status.unlocked && !status.device && !status.hint && !status.hide_details);
+    assert!(matches!(store.unlock(PASSWORD), Err(Error::NoVault)));
+    assert!(store.unlock_device(&device).is_err());
+    let open = store.read(&n.id).unwrap();
+    assert!(!open.note.protected && !open.note.hidden);
+    assert_eq!((open.note.title.as_str(), open.note.tags.as_slice()), ("Banca", ["conti".to_owned()].as_slice()));
+    let file = crate::markdown::facts(&open.text).files.remove(0);
+    assert_eq!(store.file(&file).unwrap().1, b"contenutoallegato");
+    assert_eq!(store.file(&sealed).unwrap().1, b"contenutoallegato", "the one the open note points to");
+    assert_eq!(store.note(&gone.id).unwrap().title, "Buttata");
+    assert_eq!(found(&store, "secondasegreta"), ids(&[&n]));
+    let versions = store.versions(&n.id).unwrap();
+    assert!(versions.iter().any(|v| store.version_text(&n.id, v.id).unwrap().contains("primasegreta")));
+    let left: i64 = store
+        .db
+        .query_row(
+            "SELECT (SELECT count(*) FROM note WHERE protected = 1 OR sealed IS NOT NULL OR details IS NOT NULL)
+                  + (SELECT count(*) FROM file WHERE protected = 1) + (SELECT count(*) FROM version WHERE sealed IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0);
+    assert_eq!(store.read(&plain.id).unwrap().text, "# Aperta");
+    assert!(store.read(&borrower.id).is_ok());
+
+    store.setup_vault("un'altra frase lunga", "").unwrap();
+    assert!(store.vault_status().unwrap().configured);
+}
+
+#[test]
 fn one_damaged_note_does_not_close_the_others() {
     let (_dir, mut store) = open();
-    store.setup_vault(PASSWORD).unwrap();
+    store.setup_vault(PASSWORD, "").unwrap();
     let protected = |text: &str| NewNote { text: text.into(), protected: Some(true), ..Default::default() };
     let a = store.create(&protected("# A\n\nparola")).unwrap();
     let b = store.create(&protected("# B\n\nparola")).unwrap();
@@ -374,7 +455,7 @@ fn one_damaged_note_does_not_close_the_others() {
 #[test]
 fn a_swapped_record_is_detected() {
     let (_dir, mut store) = open();
-    store.setup_vault(PASSWORD).unwrap();
+    store.setup_vault(PASSWORD, "").unwrap();
     let a = store.create(&NewNote { text: "a".into(), protected: Some(true), ..Default::default() }).unwrap();
     let b = store.create(&NewNote { text: "b".into(), protected: Some(true), ..Default::default() }).unwrap();
     store.db.execute("UPDATE note SET sealed = (SELECT sealed FROM note WHERE uid = ?2) WHERE uid = ?1", [&a.id, &b.id]).unwrap();
@@ -384,7 +465,7 @@ fn a_swapped_record_is_detected() {
 #[test]
 fn a_backup_restores_everything_except_the_device_key() {
     let (dir, mut store) = open();
-    store.setup_vault(PASSWORD).unwrap();
+    store.setup_vault(PASSWORD, "").unwrap();
     let a = add(&mut store, "# A");
     let b = store.create(&NewNote { text: "segreto".into(), protected: Some(true), ..Default::default() }).unwrap();
     store.enable_device().unwrap();

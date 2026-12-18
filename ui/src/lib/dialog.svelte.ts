@@ -5,6 +5,10 @@ export interface Field {
   label: string;
   kind?: 'text' | 'password' | 'area';
   value?: string;
+  /** May stay empty. */
+  optional?: boolean;
+  /** The longest text it takes, in characters. */
+  max?: number;
 }
 
 export interface Question {
@@ -15,12 +19,18 @@ export interface Question {
   code?: string;
   /** A drawn note. */
   html?: string;
+  /** The drawn text is a few lines, such as the changes of a version: the box is no taller than them. */
+  brief?: boolean;
   confirm: string;
   /** `null` leaves only the confirm button. */
   cancel?: string | null;
   danger?: boolean;
   /** A second way to say yes. */
   other?: { label: string; run: () => void };
+  /** A line of text that is fetched and shown only when asked for. */
+  more?: { label: string; read: () => Promise<string> };
+  /** Says how the work of `act` is going. */
+  status?: () => string;
   /** Runs before closing. What it throws is shown and the dialog stays. */
   act?: (values: Record<string, string>) => Promise<void> | void;
 }

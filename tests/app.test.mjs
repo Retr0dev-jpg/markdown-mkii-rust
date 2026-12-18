@@ -76,6 +76,9 @@ test('links open notes and offer to create the missing ones', async () => {
 });
 
 test('an empty note disappears when it is left', async () => {
+  // The note made from the link was never written in: it goes too, and must be gone before the count.
+  await open('Partenza');
+  await page.waitForFunction(() => ![...document.querySelectorAll('.card .ct')].some((c) => c.textContent === 'Nota che manca'));
   const before = (await titles()).length;
   await press('Control+n');
   await page.waitForFunction((n) => document.querySelectorAll('.card').length === n, before + 1);
@@ -134,6 +137,32 @@ test('notes go to the trash, come back and are deleted for ever', async () => {
   await toast('eliminata');
   assert.equal((await titles()).length, 0);
   await page.locator('.side .si', { hasText: 'Tutte le note' }).click();
+});
+
+test('the printer gets the note and nothing of the window', async () => {
+  await open('Lavori');
+  await button('Altre azioni').click();
+  await menu('Stampa').waitFor();
+  // The dialog of the system cannot be driven: this stands where it opens and looks at the page as the printer would.
+  await page.evaluate(() => {
+    window.print = () => {
+      const sheet = document.querySelector('#print');
+      const drawn = (part) => getComputedStyle(part).display !== 'none' && part.getBoundingClientRect().height > 0;
+      const others = [...document.body.querySelectorAll('*')].filter((part) => !sheet.contains(part) && !part.contains(sheet));
+      window.printed = { sheet: drawn(sheet), words: sheet.innerText, others: others.filter(drawn).length, title: document.title };
+    };
+  });
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => [...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent.includes('Stampa')).click());
+  const printed = await (await page.waitForFunction(() => window.printed)).jsonValue();
+  await page.emulateMedia({ media: null });
+  await page.evaluate(() => delete window.print);
+  assert.ok(printed.sheet);
+  assert.match(printed.words, /Da fare[^]*uno[^]*Fatti/);
+  assert.equal(printed.others, 0);
+  assert.equal(printed.title, 'Lavori');
+  assert.equal(await page.locator('#print').count(), 0);
+  assert.equal(await page.title(), 'Markdown MkII');
 });
 
 test('versions and details of a note', async () => {

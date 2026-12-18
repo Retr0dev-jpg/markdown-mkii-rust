@@ -4,6 +4,7 @@ mod commands;
 mod files;
 mod state;
 mod system;
+mod update;
 mod vault;
 
 use std::{borrow::Cow, path::PathBuf};
@@ -72,6 +73,7 @@ pub fn run() {
             builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| system::show(app)));
         }
         builder = builder.plugin(tauri_plugin_window_state::Builder::default().skip_initial_state("main").build());
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
     builder = builder
         .plugin(tauri_plugin_dialog::init())
@@ -114,6 +116,9 @@ pub fn run() {
             vault::vault_recover,
             vault::vault_change,
             vault::vault_new_code,
+            vault::vault_hint,
+            vault::vault_set_hint,
+            vault::vault_remove,
             vault::vault_lock,
             vault::vault_hide,
             vault::vault_device,
@@ -134,6 +139,9 @@ pub fn run() {
             files::old_archive_pick,
             files::old_archive_import,
             files::old_archive_cancel,
+            update::update_check,
+            update::update_install,
+            update::update_page,
             system::open_url,
             system::share,
             system::window_ready,

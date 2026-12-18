@@ -8,5 +8,6 @@ pub mod settings;
 pub mod store;
 pub mod tools;
 pub mod transfer;
+pub mod update;
 
 pub use error::{Error, Result};

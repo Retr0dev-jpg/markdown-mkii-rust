@@ -1,0 +1,32 @@
+{
+  "signs": {
+    "hand": "M70 27Q56 24 43 26Q29 28 28.5 39Q28.5 50 41 51Q45 51 48.5 49M49 27Q47.5 50 49 73M63 27.5Q61.5 50 63.5 72",
+    "shadow": "M40 51a13.5 13.5 0 0 1 0-27h6v27zM47 24h5.5a2 2 0 0 1 2 2v44a2 2 0 0 1-2 2h-5.5a2 2 0 0 1-2-2v-44a2 2 0 0 1 2-2zM62 24h5.5a2 2 0 0 1 2 2v44a2 2 0 0 1-2 2h-5.5a2 2 0 0 1-2-2v-44a2 2 0 0 1 2-2zM47 24h20.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2h-20.5a2 2 0 0 1-2-2v-5.5a2 2 0 0 1 2-2z"
+  },
+  "stroke": 7.5,
+  "lift": -2,
+  "drop": 2.5,
+  "edge": "#d3d6d8",
+  "icons": [
+    { "id": "a01", "back": "#eef0f1", "sign": "#333f45" },
+    { "id": "a02", "back": "#1f282d", "sign": "#e4e9eb" },
+    { "id": "a03", "back": "#000000", "sign": "#ffffff" },
+    { "id": "a04", "back": "#f5df74", "sign": "#333f45" },
+    { "id": "a05", "back": "#006461", "sign": "#ecf6f5" },
+    { "id": "a06", "back": "#265da4", "sign": "#edf4fe" },
+    { "id": "a07", "back": "#82365e", "sign": "#fbf0f5" },
+    { "id": "a08", "back": "#a74732", "sign": "#fef0ed" },
+    { "id": "a09", "back": "#e8f3f2", "sign": "#006461" },
+    { "id": "a10", "back": "#e8f1fc", "sign": "#265da4" },
+    { "id": "a11", "back": "#f9ecf2", "sign": "#82365e" },
+    { "id": "a12", "back": "#fcece8", "sign": "#a74732" },
+    { "id": "o01", "back": "#eef0f1", "sign": "#333f45", "shadow": "#e3674c" },
+    { "id": "o02", "back": "#eef0f1", "sign": "#333f45", "shadow": "#299f9c" },
+    { "id": "o03", "back": "#eef0f1", "sign": "#333f45", "shadow": "#4987d9" },
+    { "id": "o04", "back": "#eef0f1", "sign": "#333f45", "shadow": "#bc598c" },
+    { "id": "o05", "back": "#1f282d", "sign": "#e4e9eb", "shadow": "#e3674c" },
+    { "id": "o06", "back": "#000000", "sign": "#ffffff", "shadow": "#e3674c" },
+    { "id": "o07", "back": "#a74732", "sign": "#fef0ed", "shadow": "#152127" },
+    { "id": "o08", "back": "#006461", "sign": "#ecf6f5", "shadow": "#152127" }
+  ]
+}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { addLabel, guard, openTitle, protect } from '../lib/actions';
   import { api, type Links, type Note, type Version } from '../lib/api';
-  import { app, type PanelTab } from '../lib/app.svelte';
+  import { app, COLOURS, type PanelTab } from '../lib/app.svelte';
   import { fullDate } from '../lib/dates';
   import { dialogs, toasts } from '../lib/dialog.svelte';
   import { language, t } from '../lib/i18n.svelte';
@@ -9,7 +9,6 @@
   let { note }: { note: Note } = $props();
 
   const TABS: PanelTab[] = ['outline', 'links', 'versions', 'details'];
-  const COLOURS = ['', 'rosso', 'arancio', 'giallo', 'verde', 'turchese', 'blu', 'viola', 'rosa'] as const;
 
   let links = $state.raw<Links>({ out: [], back: [] });
   let versions = $state.raw<Version[]>([]);
@@ -120,7 +119,7 @@
         {#each app.categories as [name] (name)}
           <button class="chip" class:on={note.category === name} aria-pressed={note.category === name} onclick={() => app.patch([note.id], { category: note.category === name ? '' : name })}>{name}</button>
         {/each}
-        <button class="chip" aria-label={t('addCategory')} title={t('addCategory')} onclick={() => addLabel('category', note)}>+</button>
+        <button class="chip" aria-label={t('addCategory')} title={t('addCategory')} onclick={() => addLabel('category', [note])}>+</button>
       </div>
       <div class="sl">{t('tags')}</div>
       <div class="chips">
@@ -128,7 +127,7 @@
           {@const inline = note.inlineTags.includes(name)}
           <button class="chip" class:on={note.tags.includes(name)} aria-pressed={note.tags.includes(name)} disabled={inline} title={inline ? t('inlineTag') : undefined} onclick={() => toggleTag(name)}>#{name}</button>
         {/each}
-        <button class="chip" aria-label={t('addTag')} title={t('addTag')} onclick={() => addLabel('tag', note)}>+</button>
+        <button class="chip" aria-label={t('addTag')} title={t('addTag')} onclick={() => addLabel('tag', [note])}>+</button>
       </div>
       <div class="sl">{t('color')}</div>
       <div class="chips dots-row">
@@ -144,7 +143,7 @@
       </div>
       <div class="kv">
         <span>{t('withPassword')}</span>
-        <button class="sw" class:on={note.protected} role="switch" aria-checked={note.protected} aria-label={t('withPassword')} onclick={() => protect(note)}></button>
+        <button class="sw" class:on={note.protected} role="switch" aria-checked={note.protected} aria-label={t('withPassword')} onclick={() => protect([note])}></button>
       </div>
       <div class="kv"><span>{t('modified')}</span><span class="mut">{fullDate(note.updated, language.current)}</span></div>
       <div class="kv"><span>{t('created')}</span><span class="mut">{fullDate(note.created, language.current)}</span></div>

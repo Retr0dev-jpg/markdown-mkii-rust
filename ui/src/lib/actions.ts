@@ -1,7 +1,7 @@
 /** What the user can do, with its questions and its messages. */
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-import { api, type ImportReport, type Note, type OldArchive, type Vault } from './api';
+import { api, type ImportReport, type Note, type OldArchive, type Patch, type Vault } from './api';
 import { app } from './app.svelte';
 import { dayTitle, isoDay, stamp } from './dates';
 import { dialogs, type Field, toasts } from './dialog.svelte';
@@ -113,6 +113,18 @@ export async function erase(notes: Note[]): Promise<void> {
   });
 }
 
+/** Changes the selected notes together. Those that leave the list leave the selection too. */
+export async function changeMany(notes: Note[], patch: Patch): Promise<void> {
+  if (!notes.length) return toasts.say(t('selectFirst'));
+  await guard(async () => {
+    await app.saver.flush();
+    app.merge(await api.patch(notes.map((n) => n.id), patch));
+    const here = new Set(app.visible.map((n) => n.id));
+    app.selected = new Set([...app.selected].filter((id) => here.has(id)));
+    if (notes.length > 1) toasts.say(t('changedMany', { n: notes.length }));
+  });
+}
+
 export async function renameLabel(kind: 'category' | 'tag', from: string): Promise<void> {
   await dialogs.ask({
     title: t('rename'),
@@ -140,14 +152,14 @@ async function changeLabel(kind: 'category' | 'tag', from: string, to: string): 
   await app.reload();
 }
 
-export async function addLabel(kind: 'category' | 'tag', note: Note): Promise<void> {
+export async function addLabel(kind: 'category' | 'tag', notes: Note[]): Promise<void> {
   await dialogs.ask({
     title: t(kind === 'tag' ? 'newTag' : 'newCategory'),
     fields: [{ key: 'name', label: t('name') }],
     confirm: t('add'),
     act: async (values) => {
       const name = values.name?.trim();
-      if (name) await app.patch([note.id], kind === 'tag' ? { addTags: [name] } : { category: name });
+      if (name) await changeMany(notes, kind === 'tag' ? { addTags: [name] } : { category: name });
     },
   });
 }
@@ -312,11 +324,18 @@ export async function printNote(): Promise<void> {
   if (app.status !== 'ready' || app.mobile) return;
   await guard(async () => {
     const { html } = await api.render(app.text, { ...app.look, dark: false });
+    const name = document.title;
     app.print = html;
-    await new Promise((done) => setTimeout(done, 60));
-    await Promise.all([...document.querySelectorAll<HTMLImageElement>('#print img')].map((i) => i.decode().catch(() => undefined)));
-    window.print();
-    app.print = '';
+    try {
+      await new Promise((done) => setTimeout(done, 60));
+      await Promise.all([...document.querySelectorAll<HTMLImageElement>('#print img')].map((i) => i.decode().catch(() => undefined)));
+      // The title of the page is the heading of each sheet and the name a PDF is saved with.
+      document.title = app.note?.title || name;
+      window.print();
+    } finally {
+      document.title = name;
+      app.print = '';
+    }
   });
 }
 
@@ -434,6 +453,11 @@ const twice = (): Field[] => [
   { key: 'again', label: t('repeatPassword'), kind: 'password' },
 ];
 
+const hintField = (value = ''): Field => ({ key: 'hint', label: t('hintOptional'), optional: true, max: 120, value });
+
+/** The hint, for the questions that ask the password. */
+const hintLine = () => (app.vault.hint ? { more: { label: t('showHint'), read: async () => (await api.vaultHint()) ?? '' } } : {});
+
 const showCode = (code: string | null) =>
   code ? dialogs.ask({ title: t('codeTitle'), text: t('codeText'), code, confirm: t('codeDone'), cancel: null }) : Promise.resolve(true);
 
@@ -445,10 +469,10 @@ export async function openVault(): Promise<boolean> {
     await dialogs.ask({
       title: t('setupTitle'),
       text: t('setupText'),
-      fields: twice(),
+      fields: [...twice(), hintField()],
       confirm: t('create'),
       act: async (values) => {
-        opened = await api.vaultSetup(same(values));
+        opened = await api.vaultSetup(same(values), values.hint ?? '');
         await app.vaultChanged(opened);
       },
     });
@@ -460,6 +484,7 @@ export async function openVault(): Promise<boolean> {
     title: t('unlockNotes'),
     fields: [{ key: 'password', label: t('password'), kind: 'password' }],
     confirm: t('unlock'),
+    ...hintLine(),
     act: (values) => unlock(values.password ?? ''),
   });
   return app.vault.unlocked;
@@ -496,10 +521,10 @@ export async function recover(): Promise<void> {
   await dialogs.ask({
     title: t('recoverTitle'),
     text: t('recoverText'),
-    fields: [{ key: 'code', label: t('recoverCode') }, ...twice()],
+    fields: [{ key: 'code', label: t('recoverCode') }, ...twice(), hintField()],
     confirm: t('recover'),
     act: async (values) => {
-      opened = await api.vaultRecover(values.code ?? '', same(values));
+      opened = await api.vaultRecover(values.code ?? '', same(values), values.hint ?? '');
       await app.vaultChanged(opened);
     },
   });
@@ -510,11 +535,49 @@ export async function changePassword(): Promise<void> {
   if (!app.vault.configured) return void openVault();
   const done = await dialogs.ask({
     title: t('changePassword'),
-    fields: [{ key: 'old', label: t('oldPassword'), kind: 'password' }, ...twice()],
+    fields: [{ key: 'old', label: t('oldPassword'), kind: 'password' }, ...twice(), hintField()],
     confirm: t('changePassword'),
-    act: async (values) => app.vaultChanged(await api.vaultChange(values.old ?? '', same(values))),
+    ...hintLine(),
+    act: async (values) => app.vaultChanged(await api.vaultChange(values.old ?? '', same(values), values.hint ?? '')),
   });
   if (done) toasts.say(t('passwordChanged'));
+}
+
+/** Sets, changes or removes the words that help to remember the password. */
+export async function setHint(): Promise<void> {
+  const now = (await guard(api.vaultHint)) ?? '';
+  let left = false;
+  const done = await dialogs.ask({
+    title: t('hint'),
+    text: t('hintText'),
+    fields: [{ key: 'password', label: t('password'), kind: 'password' }, { ...hintField(now), label: t('hint') }],
+    confirm: t('save'),
+    act: async (values) => {
+      const vault = await api.vaultSetHint(values.password ?? '', values.hint ?? '');
+      left = vault.status.hint;
+      app.vault = vault.status;
+    },
+  });
+  if (done) toasts.say(t(left ? 'hintSaved' : 'hintRemoved'));
+}
+
+/** Gives the protected notes back in the clear and forgets the password. */
+export async function removePassword(): Promise<void> {
+  const ids = app.notes.filter((n) => n.protected).map((n) => n.id);
+  const done = await dialogs.ask({
+    title: t('removePasswordAsk'),
+    text: t('removePasswordText', { n: ids.length }),
+    fields: [{ key: 'password', label: t('password'), kind: 'password' }],
+    confirm: t('removePassword'),
+    danger: true,
+    ...hintLine(),
+    act: async (values) => {
+      await app.saver.flush();
+      await app.vaultChanged(await api.vaultRemove(values.password ?? ''));
+      await app.reread(ids);
+    },
+  });
+  if (done) toasts.say(t('passwordRemoved'));
 }
 
 export async function newCode(): Promise<void> {
@@ -533,17 +596,22 @@ export async function newCode(): Promise<void> {
   await showCode(code);
 }
 
-export async function protect(note: Note): Promise<void> {
+/** Protects the notes, or takes the protection away when all of them have it. */
+export async function protect(notes: Note[]): Promise<void> {
   app.menu = null;
+  if (!notes.length) return toasts.say(t('selectFirst'));
   if (!(await openVault())) return;
-  if (note.protected) {
+  const on = !notes.every((n) => n.protected);
+  if (!on) {
     const sure = await dialogs.ask({ title: t('unprotectAsk'), text: t('unprotectText'), confirm: t('unprotect') });
     if (!sure) return;
   }
   await guard(async () => {
     await app.saver.flush();
-    app.merge(await api.protect([note.id], !note.protected));
-    toasts.say(t(note.protected ? 'unprotectedDone' : 'protectedDone'));
+    const ids = notes.filter((n) => n.protected !== on).map((n) => n.id);
+    app.merge(await api.protect(ids, on));
+    await app.reread(ids);
+    toasts.say(ids.length === 1 ? t(on ? 'protectedDone' : 'unprotectedDone') : t(on ? 'protectedMany' : 'unprotectedMany', { n: ids.length }));
   });
 }
 
@@ -608,6 +676,55 @@ export async function resetSettings(): Promise<void> {
   await app.set({ ...app.defaults, lang: app.settings.lang });
 }
 
+// New versions
+
+/** Asks whether there is a newer version. The check at the start is `quiet`: it speaks only when there is one. */
+export async function checkUpdate(quiet = false): Promise<void> {
+  if (app.updates === 'checking') return;
+  app.updates = 'checking';
+  try {
+    app.update = await api.updateCheck(quiet);
+    app.updates = app.update || quiet ? 'unknown' : 'none';
+  } catch (error) {
+    app.updates = 'unknown';
+    if (!quiet) toasts.say(problem(error));
+    return;
+  }
+  if (!app.update) return;
+  if (quiet) toasts.say(t('updateFound', { v: app.update.version }), { action: { label: t('see'), run: () => void showUpdate() } });
+  else await showUpdate();
+}
+
+/** Shows what the new version brings and installs it, or opens its page when the app cannot. */
+export async function showUpdate(): Promise<void> {
+  const offer = app.update;
+  if (!offer) return;
+  const drawn = offer.notes ? await api.render(offer.notes, app.look).catch(() => null) : null;
+  app.downloaded = null;
+  await dialogs.ask({
+    title: t(offer.beta ? 'updateTitleBeta' : 'updateTitle', { v: offer.version }),
+    text: t(!offer.direct ? 'updateByHand' : app.mobile ? 'updateTextPhone' : 'updateText'),
+    html: drawn?.html,
+    brief: true,
+    confirm: t(offer.direct ? 'updateNow' : 'openPage'),
+    cancel: t('later'),
+    status: () => (app.downloaded === null ? t('updateStarting') : t('updateDownloading', { n: app.downloaded })),
+    act: async () => {
+      if (!offer.direct) return api.updatePage();
+      // On Windows the app closes to be replaced: nothing typed may be left behind.
+      if (!(await app.saver.flush())) throw { code: 'unsaved' };
+      await api.updateInstall((done, total) => (app.downloaded = total ? Math.min(100, Math.floor((done / total) * 100)) : 0));
+    },
+  });
+}
+
+/** The versions to look for. A found one belongs to the old choice. */
+export async function setChannel(channel: 'stable' | 'beta'): Promise<void> {
+  app.update = null;
+  app.updates = 'unknown';
+  await app.set({ updateChannel: channel });
+}
+
 // Start and end
 
 /** The first note, which shows what the app can do. */
@@ -628,6 +745,8 @@ export async function start(): Promise<void> {
     app.screen = 'list';
   }
   if (first && (await api.oldFind().catch(() => false))) void importOld();
+  // After the first moments, which belong to the notes.
+  setTimeout(() => void checkUpdate(true), 4000);
 }
 
 /** Called when the window is about to close. Returns whether it can. */

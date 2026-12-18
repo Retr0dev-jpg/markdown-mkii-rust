@@ -13,7 +13,8 @@ Write:
 
 Do not send real notes, passwords or recovery codes.
 
-Fixes go in the latest version only. The app does not update itself, so you have to install the new version.
+Fixes go in the latest version only. The app says when there is one, unless that check is turned off, and installs it
+when asked.
 
 ## What to report
 
@@ -21,6 +22,7 @@ Fixes go in the latest version only. The app does not update itself, so you have
 - Protected text, passwords or keys written to disk or to a log in the clear
 - A note or an imported file that runs code, or reads files it should not
 - A picture downloaded from the web while **Load remote pictures** is off
+- An update installed from the app that is not a release of this repository
 
 ## Known limits
 

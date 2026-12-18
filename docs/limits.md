@@ -1,7 +1,9 @@
 # Limits
 
 - No synchronisation between devices. A backup file moves everything from one to another.
-- No automatic updates. A new version is installed over the old one.
+- A new version is never installed by itself: the app says that there is one and installs it when asked. On Windows that
+  needs a release signed with the [key of the updater](development.md#the-key-of-the-updater); otherwise the app opens the
+  page of the release. On Android the published package is for arm64 only.
 - One window, one open note.
 - On Android a folder cannot be imported: choose its files, or a ZIP of the folder. There is no print command; export the
   HTML page and print it from the browser.

@@ -216,7 +216,7 @@
   {#if tel && place !== 'note'}
     <nav class="bar" aria-label={t('navigation')}>
       {#each places as p (p.name)}
-        <button class="nv" class:on={place === p.at} onclick={p.go}><Icon name={p.icon} /><span>{t(p.name)}</span></button>
+        <button class="nv" class:on={place === p.at} class:news={p.name === 'settings' && !!app.update} onclick={p.go}><Icon name={p.icon} /><span>{t(p.name)}</span></button>
       {/each}
     </nav>
   {/if}

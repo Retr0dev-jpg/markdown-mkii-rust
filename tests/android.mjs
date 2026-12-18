@@ -187,15 +187,50 @@ test('the line being written stays in sight when the keyboard opens', async () =
   await list();
 });
 
-test('a long touch selects notes', async () => {
-  const box = await card('Dal telefono').boundingBox();
+async function longTouch(target) {
+  const box = await target.boundingBox();
   const ratio = await page.evaluate(() => devicePixelRatio);
   const at = `${Math.round((box.x + 80) * ratio)} ${Math.round((box.y + 20) * ratio)}`;
   await shell(`input swipe ${at} ${at} 900`);
   await page.locator('.bulk').waitFor();
+}
+
+test('a long touch selects notes', async () => {
+  await longTouch(card('Dal telefono'));
   assert.equal(await page.locator('.card.on').count(), 1);
   await shell(BACK);
   await page.locator('.fab').waitFor();
+});
+
+test('the selected notes are changed from a sheet that stays on the screen', async () => {
+  await longTouch(card('Dal telefono'));
+  await tap(button('Azioni sulle note selezionate'));
+  const sheet = await page.locator('.pop').boundingBox();
+  const screen = await page.evaluate(() => innerHeight);
+  assert.ok(sheet.y >= 0 && sheet.height > 200 && sheet.y + sheet.height <= screen + 1, `the sheet goes from ${sheet.y} for ${sheet.height} on a screen of ${screen}`);
+  await tap(menu('Aggiungi ai preferiti'));
+  await card('Dal telefono').locator('.st2').waitFor();
+  await shell(BACK);
+  await page.locator('.fab').waitFor();
+});
+
+test('the icon in the launcher changes when the app leaves the screen', async () => {
+  const launcher = () => shell(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${APP}`);
+  const choose = async (name, alias) => {
+    await tap(button('Impostazioni'));
+    await tap(page.locator('.sn .si', { hasText: 'Aspetto' }));
+    await tap(page.locator('.aics').getByRole('button', { name, exact: true }));
+    await list();
+    // Changing it at once would close the app under the eyes of the user.
+    assert.doesNotMatch(await launcher(), alias);
+    await shell('input keyevent 3');
+    await until(`The icon ${name}`, async () => alias.test(await launcher()));
+    await start();
+  };
+  assert.match(await launcher(), /\.IconA01$/);
+  await choose('Notte', /\.IconA02$/);
+  assert.equal(await page.evaluate(() => globalThis.androidScreen.icon()), 'a02');
+  await choose('Grafite', /\.IconA01$/);
 });
 
 test('a file becomes a note', async () => {

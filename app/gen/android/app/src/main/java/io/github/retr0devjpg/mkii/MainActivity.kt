@@ -1,5 +1,9 @@
 package io.github.retr0devjpg.mkii
 
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.View
@@ -7,17 +11,71 @@ import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.File
 
 class MainActivity : TauriActivity() {
   /** Space taken by the system bars and the camera: top, right, bottom and left, in the pixels of the page. */
   @Volatile private var bars = "0 0 0 0"
 
+  /** The icon the user chose and the launcher does not show yet. */
+  @Volatile private var wanted: String? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+  }
+
+  // The system closes an app whose icon changes, so the change waits until the app leaves the screen.
+  override fun onStop() {
+    super.onStop()
+    wanted?.let(::showIcon)
+    wanted = null
+  }
+
+  /** The names in the manifest that start this activity, one for each icon: `…IconA01`, `…IconA02`. */
+  private fun aliases(): List<ActivityInfo> {
+    val flags = PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS
+    return packageManager.getPackageInfo(packageName, flags).activities.orEmpty().filter { it.targetActivity != null }
+  }
+
+  private fun idOf(alias: String) = alias.substringAfterLast(".Icon").lowercase()
+
+  private fun shownIcon(): String {
+    val on = aliases().firstOrNull {
+      when (packageManager.getComponentEnabledSetting(ComponentName(this, it.name))) {
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> it.enabled
+        else -> false
+      }
+    }
+    return on?.let { idOf(it.name) } ?: ""
+  }
+
+  private fun showIcon(id: String) {
+    val names = aliases().map { it.name }
+    val chosen = names.firstOrNull { idOf(it) == id } ?: return
+    // The new one goes on before the others go off, so the app always has an icon.
+    for (name in listOf(chosen) + (names - chosen)) {
+      val state = if (name == chosen) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+      packageManager.setComponentEnabledSetting(ComponentName(this, name), state, PackageManager.DONT_KILL_APP)
+    }
+  }
+
+  /**
+   * Hands a downloaded package to the installer of the system, which asks the user. Called from Rust,
+   * by name: see `proguard-rules.pro`.
+   */
+  fun installUpdate(path: String): Boolean = try {
+    val file = FileProvider.getUriForFile(this, "$packageName.fileprovider", File(path))
+    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(file, "application/vnd.android.package-archive").addFlags(flags))
+    true
+  } catch (e: Exception) {
+    false
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -54,6 +112,13 @@ class MainActivity : TauriActivity() {
     /** Keeps protected text out of screenshots and of the list of recent apps. */
     @JavascriptInterface fun secret(on: Boolean) = runOnUiThread {
       window.setFlags(if (on) WindowManager.LayoutParams.FLAG_SECURE else 0, WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    /** The icon in the launcher, as in `appicons.json`. */
+    @JavascriptInterface fun icon(): String = wanted ?: shownIcon()
+
+    @JavascriptInterface fun setIcon(id: String) {
+      wanted = id
     }
   }
 }

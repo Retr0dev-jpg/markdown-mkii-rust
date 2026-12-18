@@ -65,6 +65,21 @@ The colours come from one hue and one intensity in CSS (`oklch`), so an accent c
 Dialogs open in Rust. On Windows a file is written beside its destination and then renamed; on Android the system gives an
 address, written through the file plugin. A restore first copies the current archive to `before-restore.mkii`.
 
+## New versions
+
+`update` in the core picks a release out of the list that GitHub gives: the newest finished version on the stable channel,
+and the trial ones too (`1.2.3-beta.4`) on the beta channel. Without a choice in the settings the channel is the one of the
+installed version. The addresses of the files are built from the address of the releases and the names of the files, never
+taken from the answer. The app asks at the start, if the settings allow it, and when the user asks. It is the only request
+the app makes by itself, and it carries nothing but the version of the app.
+
+On Windows the updater of Tauri downloads the installer, checks its signature with the public key in `tauri.conf.json`
+and runs it; the installer starts the app again. The signature names the version it was made for, so an older installer
+cannot pass for a new one. On Android the app downloads the package, compares it with the size and
+the SHA-256 that GitHub gives, and hands it to the installer of the system, which takes it only if it is signed like the
+installed app and asks the user first. The first time Android also asks to allow installations from the app, and Play
+Protect may offer to scan a package it has not seen.
+
 ## Notes of the first program
 
 `legacy` opens a copy of the old archive or of one of its backups, read only, and copies notes, versions, attachments, tags

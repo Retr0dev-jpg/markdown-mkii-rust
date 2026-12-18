@@ -70,16 +70,29 @@ jobs:
       - name: Test the core
         run: cargo test -p mkii-core
 
+      # With the key of the updater the installer gets a signature, which the app checks before it installs
+      # a new version. Pull requests from forks do not see the key: for them the build alone is the check.
       - name: Build the installer
-        run: npm run tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) { npm run tauri build -- --config app/tauri.updater.conf.json } else { npm run tauri build }
       - name: Name the installer
         env:
+          NEW: ${{ needs.version.outputs.new }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           New-Item -ItemType Directory out | Out-Null
           $setup = @(Get-ChildItem target/release/bundle/nsis/*_${env:VERSION}_x64-setup.exe)
           if ($setup.Count -ne 1) { throw "Expected one installer, found $($setup.Count)" }
           Copy-Item $setup[0] "out/markdown-mkii-rust_${env:VERSION}_windows-x64-setup.exe"
+          $signature = "$($setup[0].FullName).sig"
+          if (Test-Path $signature) {
+            node scripts/release.mjs latest $signature out/latest.json
+          } elseif ($env:NEW -eq 'true' -and (Get-Content app/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey) {
+            throw 'The TAURI_SIGNING_PRIVATE_KEY secret is missing: see docs/development.md'
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
@@ -167,8 +180,14 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           node scripts/release.mjs notes > notes.md
-          gh release create "v$VERSION" out/*.exe out/*.apk \
+          files=(out/*.exe out/*.apk)
+          # Without it the Windows app only points to the page of the release.
+          [ -f out/latest.json ] && files+=(out/latest.json)
+          # A version like 1.2.3-beta.4 is a trial: the app offers it only on the beta channel.
+          kind=()
+          [[ $VERSION == *-* ]] && kind=(--prerelease)
+          gh release create "v$VERSION" "${files[@]}" \
             --title "Markdown MkII Rust Edition $VERSION" \
             --notes-file notes.md \
             --target "$GITHUB_SHA" \
-            --prerelease
+            "${kind[@]}"

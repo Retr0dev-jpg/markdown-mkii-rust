@@ -15,7 +15,7 @@ export async function open(hooks) {
 
   hooks.after(async () => {
     await session.app.kill();
-    removeFolder(dir);
+    await removeFolder(dir);
   });
   // A picture of each failure, when a folder for them is given.
   hooks.afterEach(async (context) => {

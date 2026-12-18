@@ -44,6 +44,12 @@ pub struct Settings {
     pub shortcuts: BTreeMap<String, String>,
     #[ts(type = "'write' | 'split' | 'read'")]
     pub view: String,
+
+    /// Looks for a new version when the app starts.
+    pub auto_update: bool,
+    /// `auto` follows the installed version: a beta looks for betas.
+    #[ts(type = "'auto' | 'stable' | 'beta'")]
+    pub update_channel: String,
 }
 
 impl Default for Settings {
@@ -72,6 +78,8 @@ impl Default for Settings {
             idle_minutes: 5,
             shortcuts: BTreeMap::new(),
             view: "split".into(),
+            auto_update: true,
+            update_channel: "auto".into(),
         }
     }
 }

@@ -38,10 +38,10 @@ pub async fn notes_protect(app: AppHandle, ids: Vec<String>, on: bool) -> Result
 }
 
 #[tauri::command]
-pub async fn vault_setup(app: AppHandle, password: Zeroizing<String>) -> Result<Vault> {
+pub async fn vault_setup(app: AppHandle, password: Zeroizing<String>, hint: String) -> Result<Vault> {
     app.state::<State>().touch();
     with(&app, move |store| {
-        let code = store.setup_vault(&password)?;
+        let code = store.setup_vault(&password, &hint)?;
         after(store, Some(code))
     })
     .await
@@ -58,20 +58,20 @@ pub async fn vault_unlock(app: AppHandle, password: Zeroizing<String>) -> Result
 }
 
 #[tauri::command]
-pub async fn vault_recover(app: AppHandle, code: Zeroizing<String>, password: Zeroizing<String>) -> Result<Vault> {
+pub async fn vault_recover(app: AppHandle, code: Zeroizing<String>, password: Zeroizing<String>, hint: String) -> Result<Vault> {
     app.state::<State>().touch();
     with(&app, move |store| {
-        let code = store.recover(&code, &password)?;
+        let code = store.recover(&code, &password, &hint)?;
         after(store, Some(code))
     })
     .await
 }
 
 #[tauri::command]
-pub async fn vault_change(app: AppHandle, old: Zeroizing<String>, password: Zeroizing<String>) -> Result<Vault> {
+pub async fn vault_change(app: AppHandle, old: Zeroizing<String>, password: Zeroizing<String>, hint: String) -> Result<Vault> {
     app.state::<State>().touch();
     with(&app, move |store| {
-        store.change_password(&old, &password)?;
+        store.change_password(&old, &password, &hint)?;
         after(store, None)
     })
     .await
@@ -84,6 +84,34 @@ pub async fn vault_new_code(app: AppHandle, password: Zeroizing<String>) -> Resu
         after(store, Some(code))
     })
     .await
+}
+
+/// The hint is not a secret: it is read before unlocking.
+#[tauri::command]
+pub async fn vault_hint(app: AppHandle) -> Result<Option<String>> {
+    with(&app, |store| store.hint()).await
+}
+
+#[tauri::command]
+pub async fn vault_set_hint(app: AppHandle, password: Zeroizing<String>, hint: String) -> Result<Vault> {
+    with(&app, move |store| {
+        store.set_hint(&password, &hint)?;
+        after(store, None)
+    })
+    .await
+}
+
+/// Gives every protected note back in the clear and forgets the password, with the key the device kept.
+#[tauri::command]
+pub async fn vault_remove(app: AppHandle, password: Zeroizing<String>) -> Result<Vault> {
+    let vault = with(&app, move |store| {
+        store.remove_vault(&password)?;
+        after(store, None)
+    })
+    .await?;
+    let handle = app.clone();
+    background(move || forget_device(&handle)).await?;
+    Ok(vault)
 }
 
 #[tauri::command]

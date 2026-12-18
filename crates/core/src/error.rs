@@ -18,6 +18,8 @@ pub enum Error {
     VaultExists,
     #[error("no password has been set")]
     NoVault,
+    #[error("the hint gives the password away")]
+    HintReveals,
     #[error("the encrypted data is damaged")]
     Damaged,
     #[error("the file is not an archive this version can read")]
@@ -27,6 +29,12 @@ pub enum Error {
     /// Windows Hello or the biometrics of Android refused, or were cancelled.
     #[error("{0}")]
     Device(String),
+    /// The server of the releases did not answer, or not as expected.
+    #[error("{0}")]
+    Network(String),
+    /// A new version could not be installed.
+    #[error("{0}")]
+    Update(String),
     #[error("{0}")]
     Invalid(String),
     #[error("database: {0}")]
@@ -48,10 +56,13 @@ impl Error {
             Error::WeakPassword => "weak_password",
             Error::VaultExists => "vault_exists",
             Error::NoVault => "no_vault",
+            Error::HintReveals => "hint_reveals",
             Error::Damaged => "damaged",
             Error::Unsupported => "unsupported",
             Error::TooLarge => "too_large",
             Error::Device(_) => "device",
+            Error::Network(_) => "network",
+            Error::Update(_) => "update",
             Error::Invalid(_) => "invalid",
             Error::Db(_) => "db",
             Error::Io(_) => "io",

@@ -5,6 +5,7 @@
   import { type Group, groupOf, shortDate } from '../lib/dates';
   import { type Key, language, t } from '../lib/i18n.svelte';
   import type { IconName } from '../lib/icons';
+  import BulkMenu from './BulkMenu.svelte';
   import Icon from './Icon.svelte';
   import NewMenu from './NewMenu.svelte';
 
@@ -72,10 +73,30 @@
 
   const chosen = $derived(app.notes.filter((n) => app.selected.has(n.id)));
 
-  function click(note: Note): void {
-    if (!app.selecting) return void app.open(note.id);
+  /** Where a range chosen with Shift starts. */
+  let anchor: string | null = null;
+
+  const selectAll = () => (app.selected = new Set(app.visible.map((n) => n.id)));
+
+  /** With Ctrl a click adds a note to the selection, with Shift all the notes from the last one to this. */
+  function click(e: MouseEvent, note: Note): void {
+    const keys = !app.mobile && (e.ctrlKey || e.metaKey || e.shiftKey);
+    if (!app.selecting && !keys) return void app.open(note.id);
+    const ids = app.visible.map((n) => n.id);
     const next = new Set(app.selected);
-    if (!next.delete(note.id)) next.add(note.id);
+    if (!app.selecting) {
+      app.select(true);
+      anchor = app.id && ids.includes(app.id) ? app.id : null;
+      if (anchor) next.add(anchor);
+    }
+    const from = e.shiftKey && anchor ? ids.indexOf(anchor) : -1;
+    if (from >= 0) {
+      const to = ids.indexOf(note.id);
+      for (const id of ids.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(id);
+    } else {
+      if (!next.delete(note.id)) next.add(note.id);
+      anchor = note.id;
+    }
     app.selected = next;
   }
 
@@ -93,6 +114,10 @@
   }
 
   function keydown(e: KeyboardEvent): void {
+    if (app.selecting && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      return void selectAll();
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step) return;
     const cards = [...list.querySelectorAll<HTMLElement>('.card')];
@@ -139,7 +164,7 @@
       <div class="gl">{t(g.name)}</div>
       {#each g.notes as n (n.id)}
         {@const picked = app.selected.has(n.id)}
-        <button class="card" class:on={app.selecting ? picked : !tel && n.id === app.id} aria-pressed={app.selecting ? picked : undefined} aria-current={!app.selecting && n.id === app.id ? 'true' : undefined} onclick={() => click(n)} oncontextmenu={(e) => contextmenu(e, n)}>
+        <button class="card" class:on={app.selecting ? picked : !tel && n.id === app.id} aria-pressed={app.selecting ? picked : undefined} aria-current={!app.selecting && n.id === app.id ? 'true' : undefined} onclick={(e) => click(e, n)} oncontextmenu={(e) => contextmenu(e, n)}>
           <span class="tile {app.selecting ? (picked ? 'sel' : 'uns') : n.color ? `c-${n.color}` : ''}"><Icon name={iconOf(n)} /></span>
           <span class="cb">
             <span class="row"><span class="ct el sp">{app.titleOf(n)}</span><span class="kb">{shortDate(n.updated, language.current, t('yesterday'))}</span></span>
@@ -154,14 +179,20 @@
   </div>
   {#if app.selecting}
     <div class="bulk">
-      <span class="sp">{chosen.length === 1 ? t('selectedOne') : t('selectedMany', { n: chosen.length })}</span>
-      <button class="ib" aria-label={t('selectAll')} title={t('selectAll')} onclick={() => (app.selected = new Set(app.visible.map((n) => n.id)))}><Icon name="checks" /></button>
+      <span class="sp el">{chosen.length === 1 ? t('selectedOne') : t('selectedMany', { n: chosen.length })}</span>
       {#if app.section === 'trash'}
+        <button class="ib" aria-label={t('selectAll')} title={t('selectAll')} onclick={selectAll}><Icon name="checks" /></button>
         <button class="ib" aria-label={t('restore')} title={t('restore')} onclick={() => move(chosen, 'trash')}><Icon name="refresh" /></button>
         <button class="ib" aria-label={t('deleteForever')} title={t('deleteForever')} onclick={() => erase(chosen)}><Icon name="trash" /></button>
       {:else}
-        <button class="ib" aria-label={t(app.section === 'archive' ? 'unarchive' : 'archiveNote')} title={t(app.section === 'archive' ? 'unarchive' : 'archiveNote')} onclick={() => move(chosen, 'archived')}><Icon name="archive" /></button>
+        <!-- On a phone this is in the menu: the bar has no room for it. -->
+        {#if !tel}
+          <button class="ib" aria-label={t(app.section === 'archive' ? 'unarchive' : 'archiveNotes')} title={t(app.section === 'archive' ? 'unarchive' : 'archiveNotes')} onclick={() => move(chosen, 'archived')}><Icon name="archive" /></button>
+        {/if}
         <button class="ib" aria-label={t('toTrash')} title={t('toTrash')} onclick={() => move(chosen, 'trash')}><Icon name="trash" /></button>
+        <button class="ib" class:on={app.menu === 'bulk'} aria-label={t('bulkActions')} aria-haspopup="menu" aria-expanded={app.menu === 'bulk'} title={t('bulkActions')} onclick={() => (app.menu = app.menu === 'bulk' ? null : 'bulk')}><Icon name="more" /></button>
+        <!-- As wide as the bar, or it would leave the list on the left. -->
+        {#if app.menu === 'bulk'}<BulkMenu notes={chosen} />{/if}
       {/if}
       <button class="btn pri" onclick={() => app.select(false)}>{t('done')}</button>
     </div>

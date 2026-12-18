@@ -7,9 +7,11 @@ plugins {
 }
 
 // The version of the workspace, as a name and as the growing number that Android compares.
-val appVersion = Regex("""^version = "(\d+)\.(\d+)\.(\d+)"""", RegexOption.MULTILINE)
-    .find(file("../../../../Cargo.toml").readText())?.destructured?.toList()
-    ?: throw GradleException("Cargo.toml has no version like 1.2.3")
+val appVersion = Regex("""^version = "((\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?)"""", RegexOption.MULTILINE)
+    .find(file("../../../../Cargo.toml").readText())?.groupValues
+    ?: throw GradleException("Cargo.toml has no version like 1.2.3 or 1.2.3-beta.4")
+// A beta comes before its finished version: 1.2.3-beta.4 is 100200304 and 1.2.3 is 100200399.
+val appCode = appVersion.subList(2, 5).fold(0) { code, part -> code * 1000 + part.toInt() } * 100 + (appVersion[5].toIntOrNull() ?: 99)
 
 android {
     compileSdk = 37
@@ -19,8 +21,8 @@ android {
         applicationId = "io.github.retr0devjpg.mkii"
         minSdk = 26
         targetSdk = 37
-        versionCode = appVersion.fold(0) { code, part -> code * 1000 + part.toInt() }
-        versionName = appVersion.joinToString(".")
+        versionCode = appCode
+        versionName = appVersion[1]
     }
     buildTypes {
         getByName("debug") {

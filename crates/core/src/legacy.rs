@@ -388,7 +388,7 @@ mod tests {
             let old = Legacy::open(Path::new(file), dir.path()).unwrap();
             assert!(matches!(old.import(&mut store, Some("sbagliata")), Err(Error::WrongSecret)));
             assert!(matches!(old.import(&mut store, Some(secret)), Err(Error::Locked)), "the new password comes first");
-            store.setup_vault("una password nuova").unwrap();
+            store.setup_vault("una password nuova", "").unwrap();
             let report = old.import(&mut store, Some(secret)).unwrap();
             assert_eq!((report.added, report.failed.len()), (4, 0));
             let id = store.find_title("Segreta").unwrap().unwrap();

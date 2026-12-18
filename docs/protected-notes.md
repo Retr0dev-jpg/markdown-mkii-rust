@@ -13,6 +13,13 @@
 A password has at least 10 characters. Without the password, the code and the device nobody can open the notes, the
 author of the program included.
 
+The user may add a **hint** of up to 120 characters. It is stored in the clear, because it is read while the notes are
+locked, so the app refuses one that contains the password or a piece of it. A new password takes the old hint away.
+
+**Remove the password** asks for it, then decrypts every protected note, version and attachment in one transaction and
+deletes the wrapped keys, the one of the device included. What was protected becomes a normal note. A backup made before
+still needs the old password.
+
 ## What stays visible
 
 While the notes are locked, the archive shows that a note exists, its dates, colour and state, its title, category and

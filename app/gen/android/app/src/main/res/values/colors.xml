@@ -3,5 +3,4 @@
     <color name="window_light">#EBF2F1</color>
     <color name="window_dark">#0B1413</color>
     <color name="window">@color/window_light</color>
-    <color name="icon">#0B6466</color>
 </resources>

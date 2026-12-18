@@ -4,4 +4,8 @@ export type VaultStatus = { configured: boolean, unlocked: boolean, hideDetails:
 /**
  * The device can unlock with Windows Hello or with the biometrics of Android.
  */
-device: boolean, };
+device: boolean, 
+/**
+ * A hint for the password is there to read.
+ */
+hint: boolean, };

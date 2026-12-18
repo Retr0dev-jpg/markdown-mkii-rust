@@ -36,6 +36,9 @@ struct Record {
     recovery: String,
     device: Option<String>,
     hide: bool,
+    /// Words that help to remember the password. They are not encrypted: they must be readable while locked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -47,6 +50,24 @@ pub struct VaultStatus {
     pub hide_details: bool,
     /// The device can unlock with Windows Hello or with the biometrics of Android.
     pub device: bool,
+    /// A hint for the password is there to read.
+    pub hint: bool,
+}
+
+pub const MAX_HINT: usize = 120;
+
+/// Tidies a hint, `None` when it is empty. One that holds the password, or is a piece of it, is refused.
+fn checked_hint(password: &str, hint: &str) -> Result<Option<String>> {
+    let hint = hint.split_whitespace().collect::<Vec<_>>().join(" ");
+    if hint.chars().count() > MAX_HINT {
+        return Err(Error::Invalid("the hint is too long".into()));
+    }
+    let fold = |text: &str| Zeroizing::new(text.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect::<String>());
+    let (said, secret) = (fold(&hint), fold(password));
+    if !said.is_empty() && (said.contains(secret.as_str()) || (said.chars().count() >= 4 && secret.contains(said.as_str()))) {
+        return Err(Error::HintReveals);
+    }
+    Ok((!hint.is_empty()).then_some(hint))
 }
 
 const BY_PASSWORD: &str = "master:password";
@@ -117,6 +138,7 @@ impl Store {
             configured: r.is_some(),
             unlocked: self.vault.is_some(),
             hide_details: r.as_ref().is_some_and(|r| r.hide),
+            hint: r.as_ref().is_some_and(|r| r.hint.is_some()),
             device: r.is_some_and(|r| r.device.is_some()),
         })
     }
@@ -134,11 +156,12 @@ impl Store {
     }
 
     /// Sets the password and returns the recovery code, which is shown once and never stored.
-    pub fn setup_vault(&mut self, password: &str) -> Result<Zeroizing<String>> {
+    pub fn setup_vault(&mut self, password: &str, hint: &str) -> Result<Zeroizing<String>> {
         if record(&self.db)?.is_some() {
             return Err(Error::VaultExists);
         }
         crypto::check_password(password)?;
+        let hint = checked_hint(password, hint)?;
         let (master, code, kdf) = (crypto::new_key(), crypto::recovery_code(), Kdf::fresh());
         let r = Record {
             password: wrap(&kdf.derive(password)?, BY_PASSWORD, &master),
@@ -146,6 +169,7 @@ impl Store {
             kdf,
             device: None,
             hide: false,
+            hint,
         };
         put(&self.db, &r)?;
         self.open_with(master)?;
@@ -163,9 +187,11 @@ impl Store {
         self.open_with(key)
     }
 
-    pub fn change_password(&mut self, old: &str, new: &str) -> Result<()> {
+    /// The hint of the old password goes away with it.
+    pub fn change_password(&mut self, old: &str, new: &str, hint: &str) -> Result<()> {
         let (mut r, key) = self.master(old)?;
         crypto::check_password(new)?;
+        r.hint = checked_hint(new, hint)?;
         r.kdf = Kdf::fresh();
         r.password = wrap(&r.kdf.derive(new)?, BY_PASSWORD, &key);
         put(&self.db, &r)?;
@@ -174,10 +200,11 @@ impl Store {
     }
 
     /// Opens with the recovery code and sets a new password. The used code stops working: a new one is returned.
-    pub fn recover(&mut self, code: &str, new: &str) -> Result<Zeroizing<String>> {
+    pub fn recover(&mut self, code: &str, new: &str, hint: &str) -> Result<Zeroizing<String>> {
         let mut r = record(&self.db)?.ok_or(Error::NoVault)?;
         let key = unwrap(&crypto::recovery_key(code)?, BY_RECOVERY, &r.recovery)?;
         crypto::check_password(new)?;
+        r.hint = checked_hint(new, hint)?;
         let fresh = crypto::recovery_code();
         r.kdf = Kdf::fresh();
         r.password = wrap(&r.kdf.derive(new)?, BY_PASSWORD, &key);
@@ -195,6 +222,38 @@ impl Store {
         put(&self.db, &r)?;
         scrub(&self.db)?;
         Ok(code)
+    }
+
+    /// The words that help to remember the password. Readable while locked, by anyone who has the archive.
+    pub fn hint(&self) -> Result<Option<String>> {
+        Ok(record(&self.db)?.and_then(|r| r.hint))
+    }
+
+    /// Sets the hint, or removes it when empty. The password is needed to tell that the hint does not hold it.
+    pub fn set_hint(&mut self, password: &str, hint: &str) -> Result<()> {
+        let (mut r, _) = self.master(password)?;
+        r.hint = checked_hint(password, hint)?;
+        put(&self.db, &r)?;
+        scrub(&self.db)
+    }
+
+    /// Decrypts every protected note, then forgets the password, the recovery code and the device key.
+    pub fn remove_vault(&mut self, password: &str) -> Result<()> {
+        let (_, key) = self.master(password)?;
+        let vault = &Unlocked { hidden: open_details(&self.db, &key)?, key };
+        let tx = self.db.transaction()?;
+        let ids = {
+            let mut q = tx.prepare("SELECT uid FROM note WHERE protected = 1")?;
+            q.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?
+        };
+        for id in ids {
+            open_note(&tx, vault, &load(&tx, Some(vault), &id)?)?;
+        }
+        files::open_rest(&tx, vault)?;
+        tx.execute("DELETE FROM meta WHERE key = 'vault'", [])?;
+        tx.commit()?;
+        self.lock();
+        scrub(&self.db)
     }
 
     /// Prepares the unlock without a password. The returned key goes into the secure storage of the device.

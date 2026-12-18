@@ -22,6 +22,8 @@ tauri-build = { version = "2.8.1", features = [] }
 [dependencies]
 mkii-core = { path = "../crates/core" }
 percent-encoding = "2.3.2"
+# The ciphers the updater of Tauri uses, so the app carries one set.
+rustls = { version = "0.23.49", default-features = false, features = ["ring"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sys-locale = "0.3.2"
@@ -34,10 +36,17 @@ zeroize = { version = "1.9.2", features = ["serde"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-window-state = "2.5.1"
+# Asks the system whether a certificate is good, as the updater does.
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+
+[target.'cfg(windows)'.dependencies]
+ureq = { version = "3.6.0", default-features = false, features = ["win-system-proxy"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 [lints]
 workspace = true

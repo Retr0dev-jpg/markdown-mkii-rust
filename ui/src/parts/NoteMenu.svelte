@@ -37,7 +37,7 @@
   {#if !locked}
     <button class="mi" role="menuitem" onclick={() => duplicate(note)}><Icon name="copy" /><span class="sp">{t('duplicate')}</span></button>
   {/if}
-  <button class="mi" role="menuitem" onclick={() => protect(note)}><Icon name={note.protected ? 'unlock' : 'lock'} /><span class="sp">{t(note.protected ? 'unprotect' : 'protect')}</span></button>
+  <button class="mi" role="menuitem" onclick={() => protect([note])}><Icon name={note.protected ? 'unlock' : 'lock'} /><span class="sp">{t(note.protected ? 'unprotect' : 'protect')}</span></button>
   {#if open && !at}
     <button class="mi" role="menuitem" onclick={history}><Icon name="clock" /><span class="sp">{t('history')}</span></button>
     <div class="ms"></div>
