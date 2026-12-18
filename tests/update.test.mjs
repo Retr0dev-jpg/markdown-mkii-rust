@@ -33,6 +33,11 @@ function forged() {
   return Buffer.from(`${lines.join('\n')}\n`).toString('base64');
 }
 
+// Until the settings choose a channel it is the one of the installed version: a trial one looks for trial ones too.
+const trial = /^version = "[^"]*-/m.test(readFileSync(new URL('../Cargo.toml', import.meta.url), 'utf8'));
+const first = trial ? '99.0.0-beta.1' : '98.0.0';
+const heading = (version) => `Versione ${version}${version.includes('-') ? ', di prova' : ''}`;
+
 /** What the server answers: a list of releases, or `null` for an error. */
 let answer = [release('99.0.0-beta.1'), release('98.0.0'), release('0.0.1')];
 const asked = [];
@@ -65,11 +70,10 @@ const about = async () => {
 const later = () => page.locator('.dlg').getByRole('button', { name: 'Più tardi' }).click();
 
 test('the app says at the start that there is a new version', { skip }, async () => {
-  // The installed version is a finished one, so the trial 99 is not for it.
-  await page.locator('.toast', { hasText: 'È disponibile la versione 98.0.0.' }).waitFor({ timeout: 20_000 });
+  await page.locator('.toast', { hasText: `È disponibile la versione ${first}.` }).waitFor({ timeout: 20_000 });
   await page.locator('.toast button', { hasText: 'Vedi' }).click();
-  await page.locator('.dlg h2', { hasText: 'Versione 98.0.0' }).waitFor();
-  assert.deepEqual(await page.locator('.dlg .doc li').allTextContents(), ['La prima novità di 98.0.0', 'La seconda']);
+  await page.locator('.dlg h2', { hasText: heading(first) }).waitFor();
+  assert.deepEqual(await page.locator('.dlg .doc li').allTextContents(), [`La prima novità di ${first}`, 'La seconda']);
   // This release has no installer, so the app only shows where the version is.
   await page.locator('.dlg').getByRole('button', { name: 'Apri la pagina' }).waitFor();
   await later();
@@ -78,7 +82,7 @@ test('the app says at the start that there is a new version', { skip }, async ()
 
 test('the beta channel offers the trial versions too', { skip }, async () => {
   await about();
-  await row().getByText('È disponibile la versione 98.0.0.').waitFor();
+  await row().getByText(`È disponibile la versione ${first}.`).waitFor();
   await channel('Beta');
   await row().getByRole('button', { name: 'Cerca ora' }).click();
   await page.locator('.dlg h2', { hasText: 'Versione 99.0.0-beta.1, di prova' }).waitFor();

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.1
 
 - New icon. On Android the settings offer twenty variants of it
 - A hint for the password, and a way to remove the password
@@ -9,6 +9,8 @@
 - Fixed: after protecting an open note, or removing its protection, the next key could detach its pictures
 - Fixed: on a slow device the app could start on an empty page that only said the operation failed
 - Fixed: printing gave an empty sheet. The sheet now has the title of the note, its colours, and code on a light ground
+- Android: this version is signed with a new key, so a phone refuses it over 0.1.0. Make a backup from the settings,
+  remove the app, install this version and restore the backup
 
 ## 0.1.0
 

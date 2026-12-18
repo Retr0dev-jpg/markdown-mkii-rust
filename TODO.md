@@ -37,15 +37,12 @@
 ## Releases
 
 - [x] Make the key of the updater and save it in the secrets, as `docs/development.md` says.
-- [ ] Check that the first build on `main` signs the installer with the key of the updater: the password in the secret
-  is not verified yet. The first release after that must have a `latest.json` file.
-- [ ] Choose the number of the next version: `0.2.0-beta.1` is offered only on the beta channel, `0.2.0` to everyone.
-  Rename the "Unreleased" section of `CHANGELOG.md` to that number.
+- [x] Check that the first build on `main` signs the installer with the key of the updater.
+- [x] Choose the number of the next version: `0.2.0-beta.1`, offered only on the beta channel.
 - [ ] Sign the Windows installer with SignPath Foundation: turn on two-factor authentication on GitHub, apply on
   signpath.org, then add the signing step to `build.yml` and the sentence they ask for to the README.
-- [ ] Check that the first build on `main` signs the APK with the release key: both secrets are set, the password is not
-  verified yet.
-- [ ] The next version is the first signed with the release key, and phones refuse it over 0.1.0. Say in its notes to make
+- [x] Check that the first build on `main` signs the APK with the release key.
+- [x] The next version is the first signed with the release key, and phones refuse it over 0.1.0. Say in its notes to make
   a backup, remove the app and install it again.
 - [ ] Run `npm run test:app` on GitHub too. Today it runs only on a PC.
 
