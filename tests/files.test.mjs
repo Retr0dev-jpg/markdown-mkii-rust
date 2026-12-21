@@ -13,7 +13,7 @@ const { button, create, menu, open, press, saved, text, titles, toast } = app;
 
 const place = (...parts) => join(app.dir, ...parts);
 const choose = (action, ...files) => app.app.choose(action, ...files);
-const count = (n) => app.page.waitForFunction((wanted) => document.querySelectorAll('.card').length === wanted, n);
+const count = (n) => app.page.waitForFunction((wanted) => document.querySelectorAll('[data-note-id]').length === wanted, n);
 
 /** A small red picture. */
 function png() {
@@ -80,11 +80,11 @@ test('a note with its picture is exported and comes back the same', async () => 
   assert.equal(readFileSync(place('out', 'nota.zip')).subarray(0, 2).toString(), 'PK');
   await button('Altre azioni').click();
   await menu('Sposta nel cestino').click();
-  await app.page.locator('.side .si', { hasText: 'Cestino' }).click();
+  await app.page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: 'Cestino' }).click();
   await button('Svuota il cestino').click();
-  await app.page.locator('.dlg .yes').click();
+  await app.page.locator('[role="dialog"] button[type="submit"]').click();
   await count(0);
-  await app.page.locator('.side .si', { hasText: 'Tutte le note' }).click();
+  await app.page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: 'Tutte le note' }).click();
   await choose(() => press('Control+o'), place('out', 'nota.zip'));
   await count(5);
   await open('Con immagine');
@@ -106,8 +106,8 @@ test('the HTML page stands alone', async () => {
 
 test('a backup brings everything back', async () => {
   await button('Impostazioni').click();
-  await app.page.locator('.sn .si', { hasText: 'Dati' }).click();
-  await choose(() => app.page.locator('.sw-r', { hasText: 'Backup' }).locator('.btn').first().click(), place('out', 'tutto.mkii'));
+  await app.page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Dati', exact: true }).click();
+  await choose(() => app.page.locator('[data-row]', { hasText: 'Backup' }).getByRole('button').first().click(), place('out', 'tutto.mkii'));
   await toast('ackup');
   assert.deepEqual(readdirSync(place('out')).sort(), ['nota.html', 'nota.zip', 'tutto.mkii']);
 
@@ -118,8 +118,8 @@ test('a backup brings everything back', async () => {
   await create('# Dopo il backup');
   await button('Impostazioni').click();
   await choose(async () => {
-    await app.page.locator('.sw-r', { hasText: 'Ripristina' }).locator('.btn').first().click();
-    await app.page.locator('.dlg .yes').click();
+    await app.page.locator('[data-row]', { hasText: 'Ripristina' }).getByRole('button').first().click();
+    await app.page.locator('[role="dialog"] button[type="submit"]').click();
   }, place('out', 'tutto.mkii'));
   await toast('Archivio ripristinato');
   await count(5);
@@ -129,22 +129,22 @@ test('a backup brings everything back', async () => {
 
 test('a file that is not a backup is refused and nothing is lost', async () => {
   await button('Impostazioni').click();
-  await app.page.locator('.sn .si', { hasText: 'Dati' }).click();
+  await app.page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Dati', exact: true }).click();
   await choose(async () => {
-    await app.page.locator('.sw-r', { hasText: 'Ripristina' }).locator('.btn').first().click();
-    await app.page.locator('.dlg .yes').click();
+    await app.page.locator('[data-row]', { hasText: 'Ripristina' }).getByRole('button').first().click();
+    await app.page.locator('[role="dialog"] button[type="submit"]').click();
   }, place('in', 'uno.md'));
-  await app.page.locator('.toast').waitFor();
+  await app.page.locator('[role="status"]:not([role="dialog"] *)').waitFor();
   await button('Torna alle note').click();
   await count(5);
 });
 
 test('the reset leaves an empty archive', async () => {
   await button('Impostazioni').click();
-  await app.page.locator('.sn .si', { hasText: 'Dati' }).click();
-  await app.page.locator('.sw-r .btn.bad').click();
-  await app.page.locator('.dlg input').fill('elimina');
-  await app.page.locator('.dlg .yes').click();
+  await app.page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Dati', exact: true }).click();
+  await app.page.locator('[data-row]').getByRole('button', { name: 'Elimina tutto…' }).click();
+  await app.page.locator('[role="dialog"] input').fill('elimina');
+  await app.page.locator('[role="dialog"] button[type="submit"]').click();
   await count(2);
   assert.ok(!(await titles()).includes('Da file'));
 });
@@ -154,26 +154,26 @@ test('the archive of the previous program comes in, protected notes too', async 
   const old = place('in', 'notes.db');
   copyFileSync(fileURLToPath(new URL('../crates/core/tests/data/old-archive.db', import.meta.url)), old);
   const before = readFileSync(old);
-  const yes = app.page.locator('.dlg .yes');
-  const fields = app.page.locator('.dlg input');
+  const yes = app.page.locator('[role="dialog"] button[type="submit"]');
+  const fields = app.page.locator('[role="dialog"] input');
   await choose(async () => {
     await button('Modelli e importazione').click();
     await menu('Importa dalla versione precedente').click();
   }, old);
-  await app.page.locator('.dlg', { hasText: 'Protette: 1' }).waitFor();
+  await app.page.locator('[role="dialog"]', { hasText: 'Protette: 1' }).waitFor();
   await yes.click();
   await fields.nth(1).waitFor();
   for (const i of [0, 1]) await fields.nth(i).fill('la nuova password 9');
   await yes.click();
-  await app.page.locator('.rc code').waitFor({ timeout: 30_000 });
+  await app.page.locator('[role="dialog"] code').waitFor({ timeout: 30_000 });
   await yes.click();
-  await app.page.locator('.dlg', { hasText: 'vecchia password' }).waitFor();
+  await app.page.locator('[role="dialog"]', { hasText: 'vecchia password' }).waitFor();
   await fields.first().fill('sbagliata');
   await yes.click();
-  await app.page.locator('.dlg .warn').waitFor({ timeout: 30_000 });
+  await app.page.locator('[role="dialog"] [role="alert"]').waitFor({ timeout: 30_000 });
   await fields.first().fill('Una frase lunga 42!');
   await yes.click();
-  await app.page.locator('.dlg').waitFor({ state: 'detached', timeout: 30_000 });
+  await app.page.locator('[role="dialog"]').waitFor({ state: 'detached', timeout: 30_000 });
   await count(4);
   assert.ok((await titles()).includes('Spesa'));
   await open('Segreta');

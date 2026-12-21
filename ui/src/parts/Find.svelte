@@ -10,10 +10,10 @@
     setSearchQuery,
   } from '@codemirror/search';
   import type { EditorView, ViewUpdate } from '@codemirror/view';
+  import { Button, Icon, IconButton, viewport } from 'mkii-ui';
   import { untrack } from 'svelte';
 
   import { t } from '../lib/i18n.svelte';
-  import Icon from './Icon.svelte';
 
   let { view }: { view: EditorView } = $props();
 
@@ -27,6 +27,8 @@
   let regexp = $state(first.regexp);
   let count = $state('');
   let input: HTMLInputElement;
+  /** On a phone the two buttons are lower than the others, to leave the text some room. */
+  const low = $derived(viewport.kind === 'phone' ? 'height:40px' : undefined);
 
   function send(): void {
     const query = new SearchQuery({ search: find, replace, caseSensitive: exact, regexp, literal: true });
@@ -80,6 +82,7 @@
 <div
   class="fnd"
   role="search"
+  data-surface="ground"
   onkeydown={(e) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();
@@ -87,7 +90,7 @@
     close();
   }}
 >
-  <div class="row">
+  <div class="line">
     <label class="ff">
       <Icon name="search" small />
       <input
@@ -99,16 +102,16 @@
         oninput={send}
         onkeydown={(e) => enter(e, () => (e.shiftKey ? findPrevious : findNext)(view))}
       />
-      <span class="kb">{count}</span>
+      <span class="count">{count}</span>
     </label>
-    <button class="ib" aria-label={t('findPrevious')} title={t('findPrevious')} onclick={() => findPrevious(view)}><Icon name="up" /></button>
-    <button class="ib" aria-label={t('findNext')} title={t('findNext')} onclick={() => findNext(view)}><Icon name="down" /></button>
-    <button class="ib tt" class:on={exact} aria-pressed={exact} aria-label={t('matchCase')} title={t('matchCase')} onclick={() => ((exact = !exact), send())}>Aa</button>
-    <button class="ib tt" class:on={regexp} aria-pressed={regexp} aria-label={t('useRegexp')} title={t('useRegexp')} onclick={() => ((regexp = !regexp), send())}>.*</button>
-    <button class="ib" aria-label={t('close')} title={t('close')} onclick={close}><Icon name="close" /></button>
+    <IconButton icon="up" label={t('findPrevious')} onclick={() => findPrevious(view)} />
+    <IconButton icon="down" label={t('findNext')} onclick={() => findNext(view)} />
+    <IconButton label={t('matchCase')} on={exact} aria-pressed={exact} onclick={() => ((exact = !exact), send())}><span class="letters">Aa</span></IconButton>
+    <IconButton label={t('useRegexp')} on={regexp} aria-pressed={regexp} onclick={() => ((regexp = !regexp), send())}><span class="letters">.*</span></IconButton>
+    <IconButton icon="close" label={t('close')} onclick={close} />
   </div>
   {#if !readOnly}
-    <div class="row">
+    <div class="line">
       <label class="ff">
         <Icon name="pen" small />
         <input
@@ -120,8 +123,10 @@
           onkeydown={(e) => enter(e, () => replaceNext(view))}
         />
       </label>
-      <button class="btn" onclick={() => replaceNext(view)}>{t('replaceOne')}</button>
-      <button class="btn" onclick={() => replaceAll(view)}>{t('replaceAll')}</button>
+      <span class="acts">
+        <Button style={low} onclick={() => replaceNext(view)}>{t('replaceOne')}</Button>
+        <Button style={low} onclick={() => replaceAll(view)}>{t('replaceAll')}</Button>
+      </span>
     </div>
   {/if}
 </div>

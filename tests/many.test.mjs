@@ -14,19 +14,19 @@ const app = await openApp({ after, afterEach });
 const { button, create, menu, open, press, saved, text, toast } = app;
 const page = new Proxy({}, { get: (_, name) => (typeof app.page[name] === 'function' ? app.page[name].bind(app.page) : app.page[name]) });
 
-const card = (title) => page.locator('.card', { has: page.locator('.ct', { hasText: title }) });
-const picked = () => page.locator('.card[aria-pressed="true"] .ct').allTextContents();
+const card = (title) => page.locator(`[data-note-id][data-title*="${title}"]`);
+const picked = () => page.locator('[data-note-id]:has([aria-pressed="true"])').evaluateAll((rows) => rows.map((row) => row.dataset.title));
 const act = async (...names) => {
   await button('Azioni sulle note selezionate').click();
   for (const name of names) await menu(name).click();
 };
 const answer = async (...values) => {
-  for (const [i, value] of values.entries()) await page.locator('.dlg input').nth(i).fill(value);
-  await page.locator('.dlg .yes').click();
+  for (const [i, value] of values.entries()) await page.locator('[role="dialog"] input').nth(i).fill(value);
+  await page.locator('[role="dialog"] button[type="submit"]').click();
 };
 const settings = async (name) => {
   await button('Impostazioni').click();
-  await page.locator('.sn .si', { hasText: name }).click();
+  await page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: name, exact: true }).click();
 };
 
 test('several notes change together', async () => {
@@ -38,24 +38,24 @@ test('several notes change together', async () => {
 
   await act('Aggiungi ai preferiti');
   await toast('2 note modificate');
-  assert.equal(await page.locator('.card .st2').count(), 2);
+  assert.equal(await page.locator('[data-note-id] [data-star]').count(), 2);
 
   await act('Categoria', 'Nuova categoria');
   await answer('Lavoro');
-  await page.locator('.side .si', { hasText: 'Lavoro' }).locator('.kb', { hasText: '2' }).waitFor();
+  await page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: /^Lavoro\s*2$/ }).waitFor();
 
   await act('Tag', 'Nuovo tag');
   await answer('urgente');
-  await page.locator('.side .chip', { hasText: '#urgente' }).waitFor();
+  await page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: '#urgente' }).waitFor();
   // The menu of the tags stays open: one click takes the tag away from all, the next gives it back.
   await act('Tag', '#urgente');
-  await page.locator('.side .chip', { hasText: '#urgente' }).waitFor({ state: 'detached' });
+  await page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: '#urgente' }).waitFor({ state: 'detached' });
   await press('Escape');
 
   await button('Azioni sulle note selezionate').click();
-  await page.locator('.pop').getByRole('button', { name: 'Verde' }).click();
+  await page.locator('[role="menu"]').getByRole('button', { name: 'Verde' }).click();
   await button('Fine').click();
-  assert.equal(await page.locator('.tile.c-verde').count(), 2);
+  assert.equal(await page.locator('[data-note-id][data-color="verde"] [style*="t-verde"]').count(), 2);
   assert.equal(await page.locator('.bulk').count(), 0);
 });
 
@@ -83,32 +83,32 @@ test('several notes are protected together, with a hint for the password', async
   await act('Proteggi');
   // A hint that holds the password is refused.
   await answer(SECRET, SECRET, `è ${SECRET.toUpperCase()}`);
-  await page.locator('.dlg .warn', { hasText: 'suggerimento' }).waitFor({ timeout: 20_000 });
+  await page.locator('[role="dialog"] [role="alert"]', { hasText: 'suggerimento' }).waitFor({ timeout: 20_000 });
   await answer(SECRET, SECRET, 'quella del quaderno');
-  await page.locator('.rc code').waitFor({ timeout: 20_000 });
-  await page.locator('.dlg .yes').click();
+  await page.locator('[role="dialog"] code').waitFor({ timeout: 20_000 });
+  await page.locator('[role="dialog"] button[type="submit"]').click();
   await toast('2 note protette');
   await button('Fine').click();
 
   await button('Blocca note').click();
   await open('Uno');
-  await page.locator('.lock').getByRole('button', { name: 'Mostra il suggerimento' }).click();
-  await page.locator('.lock .more', { hasText: 'quella del quaderno' }).waitFor();
+  await page.locator('form:not([role="dialog"] *)').getByRole('button', { name: 'Mostra il suggerimento' }).click();
+  await page.locator('form:not([role="dialog"] *)').getByText('quella del quaderno').waitFor();
   // The same line is in the question that asks the password.
   await button('Sblocca note').click();
-  await page.locator('.dlg').getByRole('button', { name: 'Mostra il suggerimento' }).click();
-  await page.locator('.dlg .more', { hasText: 'quella del quaderno' }).waitFor();
+  await page.locator('[role="dialog"]').getByRole('button', { name: 'Mostra il suggerimento' }).click();
+  await page.locator('[role="dialog"]').getByText('quella del quaderno').waitFor();
   await answer(SECRET);
   await page.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('testo di uno'), undefined, { timeout: 20_000 });
 });
 
 test('the hint can be changed and taken away', async () => {
   await settings('Sicurezza');
-  const row = page.locator('.sw-r', { hasText: 'Suggerimento per la password' });
+  const row = page.locator('[data-row]', { hasText: 'Suggerimento per la password' });
   await row.getByRole('button', { name: 'Cambia…' }).click();
-  assert.equal(await page.locator('.dlg input').nth(1).inputValue(), 'quella del quaderno');
+  assert.equal(await page.locator('[role="dialog"] input').nth(1).inputValue(), 'quella del quaderno');
   await answer('sbagliata davvero', 'altro');
-  await page.locator('.dlg .warn').waitFor({ timeout: 20_000 });
+  await page.locator('[role="dialog"] [role="alert"]').waitFor({ timeout: 20_000 });
   await answer(SECRET, '');
   await toast('Suggerimento tolto');
   await row.getByRole('button', { name: 'Imposta…' }).click();
@@ -131,7 +131,7 @@ test('a picture stays in its note when the protection changes', async () => {
   for (const [command, done] of [['Proteggi nota', 'Nota protetta'], ['Rimuovi protezione', 'Protezione rimossa']]) {
     await button('Altre azioni').click();
     await menu(command).click();
-    if (command.startsWith('Rimuovi')) await page.locator('.dlg .yes').click();
+    if (command.startsWith('Rimuovi')) await page.locator('[role="dialog"] button[type="submit"]').click();
     await toast(done);
     // What is typed next is saved over the text the archive rewrote.
     await app.editor().click();
@@ -145,14 +145,14 @@ test('a picture stays in its note when the protection changes', async () => {
 
 test('removing the password gives the notes back in the clear', async () => {
   await settings('Sicurezza');
-  await page.locator('.sw-r', { hasText: 'non più cifrate' }).getByRole('button', { name: 'Togli…' }).click();
-  await page.locator('.dlg p', { hasText: 'Le note protette (2)' }).waitFor();
+  await page.locator('[data-row]', { hasText: 'non più cifrate' }).getByRole('button', { name: 'Togli…' }).click();
+  await page.locator('[role="dialog"] p', { hasText: 'Le note protette (2)' }).waitFor();
   await answer('sbagliata davvero');
-  await page.locator('.dlg .warn').waitFor({ timeout: 20_000 });
+  await page.locator('[role="dialog"] [role="alert"]').waitFor({ timeout: 20_000 });
   await answer(SECRET);
   await toast('Password tolta');
-  await page.locator('.sw-r', { hasText: 'Password' }).getByRole('button', { name: 'Scegli password' }).waitFor();
-  assert.equal(await page.locator('.sw-r', { hasText: 'Suggerimento per la password' }).count(), 0);
+  await page.locator('[data-row]', { hasText: 'Password' }).getByRole('button', { name: 'Scegli password' }).waitFor();
+  assert.equal(await page.locator('[data-row]', { hasText: 'Suggerimento per la password' }).count(), 0);
   await button('Torna alle note').click();
   await open('Due');
   assert.match(await text(), /testo di due/);

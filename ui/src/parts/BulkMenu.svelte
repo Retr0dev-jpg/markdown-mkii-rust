@@ -1,12 +1,10 @@
 <script lang="ts">
+  import { Menu, MenuItem, MenuSeparator, menus, Swatch, viewport } from 'mkii-ui';
+
   import { addLabel, changeMany, exportMarkdown, move, protect } from '../lib/actions';
   import type { Note } from '../lib/api';
   import { app, COLOURS } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
-  import type { IconName } from '../lib/icons';
-  import { pop } from '../lib/motion';
-  import Icon from './Icon.svelte';
-  import { popup } from './popup';
 
   /** What can be done to the selected notes together. */
   let { notes }: { notes: Note[] } = $props();
@@ -20,60 +18,63 @@
   const archived = $derived(app.section === 'archive');
 
   /** Checked when every note has it, a dash when only some do. */
-  const mark = (has: (n: Note) => boolean): IconName | null => (every(has) ? 'check' : notes.some(has) ? 'minus' : null);
+  const mark = (has: (n: Note) => boolean) => (every(has) ? true : notes.some(has) ? 'mixed' : false);
 
   function toggleTag(tag: string): void {
     void changeMany(notes, every((n) => n.tags.includes(tag)) ? { removeTags: [tag] } : { addTags: [tag] });
   }
 
-  function close(run: () => unknown): void {
-    app.menu = null;
-    void run();
-  }
+  // Each time it opens, it starts from its first page.
+  $effect(() => {
+    if (menus.open === 'bulk') view = 'all';
+  });
 </script>
 
-{#snippet item(icon: IconName | null, name: string, run: () => void, more = false)}
-  <button class="mi" role="menuitem" onclick={run}>
-    {#if icon}<Icon name={icon} />{:else}<span class="i"></span>{/if}
-    <span class="sp el">{name}</span>
-    {#if more}<Icon name="right" small />{/if}
-  </button>
-{/snippet}
-
-<!-- Opened again while it was leaving, it starts from its first page. -->
-<div class="pop up" role="menu" use:popup transition:pop onintrostart={() => (view = 'all')}>
+<!-- As wide as what it is written in, or it would leave the list on the left. -->
+<Menu name="bulk" up fill label={t('bulkActions')}>
   {#if view === 'all'}
-    {@render item('checks', t('selectAll'), () => close(() => (app.selected = new Set(app.visible.map((n) => n.id)))))}
-    {#if app.kind === 'tel'}{@render item('archive', t(archived ? 'unarchive' : 'archiveNotes'), () => move(notes, 'archived'))}{/if}
-    <div class="ms"></div>
-    {@render item('star', t(favorite ? 'unfavorite' : 'addFavorite'), () => close(() => changeMany(notes, { favorite: !favorite })))}
-    {@render item('folder', t('category'), () => (view = 'category'), true)}
-    {@render item('tag', t('tags'), () => (view = 'tags'), true)}
-    <div class="chips dots-row" role="group" aria-label={t('color')}>
+    <MenuItem icon="checks" onclick={() => (app.selected = new Set(app.visible.map((n) => n.id)))}>{t('selectAll')}</MenuItem>
+    {#if viewport.kind === 'phone'}<MenuItem icon="archive" onclick={() => move(notes, 'archived')}>{t(archived ? 'unarchive' : 'archiveNotes')}</MenuItem>{/if}
+    <MenuSeparator />
+    <MenuItem icon="star" onclick={() => changeMany(notes, { favorite: !favorite })}>{t(favorite ? 'unfavorite' : 'addFavorite')}</MenuItem>
+    <MenuItem icon="folder" more onclick={() => (view = 'category')}>{t('category')}</MenuItem>
+    <MenuItem icon="tag" more onclick={() => (view = 'tags')}>{t('tags')}</MenuItem>
+    <div class="colours" role="group" aria-label={t('color')}>
       {#each COLOURS as c (c)}
-        {@const name = c ? t(c) : t('noColor')}
-        <button class="dot c-{c || 'no'}" class:pk={color === c} aria-label={name} aria-pressed={color === c} title={name} onclick={() => close(() => changeMany(notes, { color: c }))}></button>
+        <Swatch fluid color={c || null} label={c ? t(c) : t('noColor')} picked={color === c} onclick={() => (menus.close(), changeMany(notes, { color: c }))} />
       {/each}
     </div>
-    <div class="ms"></div>
-    {@render item(guarded ? 'unlock' : 'lock', t(guarded ? 'unprotect' : 'protectNotes'), () => protect(notes))}
-    {@render item('notes', t('exportMarkdown'), () => exportMarkdown(notes))}
+    <MenuSeparator />
+    <MenuItem icon={guarded ? 'unlock' : 'lock'} onclick={() => protect(notes)}>{t(guarded ? 'unprotect' : 'protectNotes')}</MenuItem>
+    <MenuItem icon="notes" onclick={() => exportMarkdown(notes)}>{t('exportMarkdown')}</MenuItem>
   {:else}
-    {@render item('back', t(view === 'category' ? 'category' : 'tags'), () => (view = 'all'))}
-    <div class="ms"></div>
+    <MenuItem icon="back" keep onclick={() => (view = 'all')}>{t(view === 'category' ? 'category' : 'tags')}</MenuItem>
+    <MenuSeparator />
     {#if view === 'category'}
       {#each app.categories as [name] (name)}
-        {@render item(mark((n) => n.category === name), name, () => close(() => changeMany(notes, { category: name })))}
+        <MenuItem checked={mark((n) => n.category === name)} onclick={() => changeMany(notes, { category: name })}>{name}</MenuItem>
       {/each}
-      {@render item(mark((n) => !n.category), t('noCategory'), () => close(() => changeMany(notes, { category: '' })))}
-      <div class="ms"></div>
-      {@render item('plus', t('newCategory'), () => close(() => addLabel('category', notes)))}
+      <MenuItem checked={mark((n) => !n.category)} onclick={() => changeMany(notes, { category: '' })}>{t('noCategory')}</MenuItem>
+      <MenuSeparator />
+      <MenuItem icon="plus" onclick={() => addLabel('category', notes)}>{t('newCategory')}</MenuItem>
     {:else}
       {#each app.tags as [name] (name)}
-        {@render item(mark((n) => n.tags.includes(name)), `#${name}`, () => toggleTag(name))}
+        <MenuItem checked={mark((n) => n.tags.includes(name))} keep onclick={() => toggleTag(name)}>#{name}</MenuItem>
       {/each}
-      {#if app.tags.length}<div class="ms"></div>{/if}
-      {@render item('plus', t('newTag'), () => close(() => addLabel('tag', notes)))}
+      {#if app.tags.length}<MenuSeparator />{/if}
+      <MenuItem icon="plus" onclick={() => addLabel('tag', notes)}>{t('newTag')}</MenuItem>
     {/if}
   {/if}
-</div>
+</Menu>
+
+<style>
+  /* Nine in a row, each no wider than its share. */
+  .colours {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    justify-items: center;
+    gap: 4px;
+    padding: 8px 6px;
+  }
+</style>

@@ -1,11 +1,12 @@
 /** What the user can do, with its questions and its messages. */
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { dialogs, type Field, menus, toasts, viewport } from 'mkii-ui';
 
 import { printer } from './android';
 import { api, type ImportReport, type Note, type OldArchive, type Patch, type Vault } from './api';
 import { app } from './app.svelte';
 import { dayTitle, isoDay, stamp } from './dates';
-import { dialogs, type Field, toasts } from './dialog.svelte';
+import { drawn } from './drawn';
 import { block, type Block, footnote, insertBlock, link, surround, toggleTask } from './editing';
 import { language, problem, t } from './i18n.svelte';
 import { welcome } from './welcome';
@@ -63,7 +64,7 @@ export async function openTitle(title: string): Promise<boolean> {
 }
 
 export async function duplicate(note: Note): Promise<void> {
-  app.menu = null;
+  menus.close();
   await guard(async () => {
     await app.saver.flush();
     const copy = await api.duplicate(note.id, t('copySuffix', { title: app.titleOf(note) }));
@@ -76,7 +77,7 @@ export async function duplicate(note: Note): Promise<void> {
 
 /** Moves notes to the archive or to the trash, or back when they are already there. */
 export async function move(notes: Note[], to: 'archived' | 'trash'): Promise<void> {
-  app.menu = null;
+  menus.close();
   const first = notes[0];
   if (!first) return toasts.say(t('selectFirst'));
   const back = notes.every((n) => n.state === to);
@@ -90,12 +91,12 @@ export async function move(notes: Note[], to: 'archived' | 'trash'): Promise<voi
 /** After the open note left the list, shows the one that took its place. */
 function openNeighbour(): void {
   const next = app.visible[0];
-  if (app.kind === 'tel' || !next || (next.protected && !app.vault.unlocked)) app.close();
+  if (viewport.kind === 'phone' || !next || (next.protected && !app.vault.unlocked)) app.close();
   else void app.open(next.id);
 }
 
 export async function erase(notes: Note[]): Promise<void> {
-  app.menu = null;
+  menus.close();
   if (!notes.length) return toasts.say(t('selectFirst'));
   const all = notes.length > 1;
   const sure = await dialogs.ask({
@@ -170,7 +171,7 @@ export async function addLabel(kind: 'category' | 'tag', notes: Note[]): Promise
 /** Changes the text of the open note, showing the editor if it is hidden. */
 export function edit(change: Parameters<typeof app.editor.apply>[0]): void {
   if (!app.editable) return;
-  app.menu = null;
+  menus.close();
   app.searching = false;
   if (!app.showSource) app.setView(app.writing);
   app.editor.apply(change);
@@ -217,7 +218,7 @@ export const tick = (at: number) => {
 /** Commands that rewrite the text in Rust. */
 export async function rewrite(tool: 'format' | 'number' | 'toc' | 'sort'): Promise<void> {
   if (!app.editable) return;
-  app.menu = null;
+  menus.close();
   app.searching = false;
   if (!app.showSource) app.setView(app.writing);
   const { id, text } = app;
@@ -236,7 +237,7 @@ export async function csvTable(): Promise<void> {
   const yes = await dialogs.ask({
     title: t('csvTable'),
     text: t('csvHint'),
-    fields: [{ key: 'csv', label: t('csvData'), kind: 'area' }],
+    fields: [{ key: 'csv', label: t('csvData'), kind: 'area', mono: true }],
     confirm: t('insert'),
     act: async (values) => {
       table = await api.csvTable(values.csv ?? '');
@@ -274,7 +275,7 @@ export function find(): void {
 
 export async function slides(): Promise<void> {
   if (app.status !== 'ready') return;
-  app.menu = null;
+  menus.close();
   app.searching = false;
   await guard(async () => {
     const id = app.id;
@@ -295,15 +296,15 @@ export async function copy(text: string): Promise<void> {
 }
 
 export async function share(): Promise<void> {
-  app.menu = null;
+  menus.close();
   if (app.status !== 'ready' || !app.note) return;
   const { note, text } = app;
-  if (app.mobile) await guard(() => api.share(note.title, text));
+  if (viewport.mobile) await guard(() => api.share(note.title, text));
   else await copy(text);
 }
 
 export async function exportMarkdown(notes: Note[]): Promise<void> {
-  app.menu = null;
+  menus.close();
   await guard(async () => {
     await app.saver.flush();
     if (await api.exportMarkdown(notes.map((n) => n.id))) toasts.say(t('exported'));
@@ -311,7 +312,7 @@ export async function exportMarkdown(notes: Note[]): Promise<void> {
 }
 
 export async function exportHtml(note: Note): Promise<void> {
-  app.menu = null;
+  menus.close();
   await guard(async () => {
     await app.saver.flush();
     if (await api.exportHtml(note.id, { ...app.look, dark: app.settings.htmlDark }, app.settings.htmlToc)) toasts.say(t('exported'));
@@ -319,11 +320,11 @@ export async function exportHtml(note: Note): Promise<void> {
 }
 
 /** A computer prints from the page, Android through its activity. */
-export const canPrint = () => !app.mobile || printer.available;
+export const canPrint = () => !viewport.mobile || printer.available;
 
 /** Draws the note in light colours in a part of the page that only the printer sees. */
 export async function printNote(): Promise<void> {
-  app.menu = null;
+  menus.close();
   app.searching = false;
   if (app.status !== 'ready' || !canPrint()) return;
   await guard(async () => {
@@ -356,7 +357,7 @@ function report(found: ImportReport | null | undefined): void {
 }
 
 async function importWith(work: () => Promise<ImportReport | null>): Promise<void> {
-  app.menu = null;
+  menus.close();
   app.searching = false;
   await guard(async () => {
     const found = await work();
@@ -383,7 +384,7 @@ function insertAttachments(id: string, found: string[]): void {
 export async function attach(): Promise<void> {
   const { id } = app;
   if (!app.editable || !id) return;
-  app.menu = null;
+  menus.close();
   await guard(async () => insertAttachments(id, await api.attachFiles(id)));
 }
 
@@ -399,7 +400,7 @@ app.attachFiles = async (files) => {
 
 /** Brings in the notes of the previous program. */
 export async function importOld(): Promise<void> {
-  app.menu = null;
+  menus.close();
   const here = await api.oldFind().catch(() => false);
   let other = !here;
   if (here) {
@@ -511,7 +512,7 @@ export async function unlockWithDevice(quiet = false): Promise<boolean> {
 }
 
 export async function lock(): Promise<void> {
-  app.menu = null;
+  menus.close();
   app.searching = false;
   await guard(async () => {
     await app.saver.flush();
@@ -604,7 +605,7 @@ export async function newCode(): Promise<void> {
 
 /** Protects the notes, or takes the protection away when all of them have it. */
 export async function protect(notes: Note[]): Promise<void> {
-  app.menu = null;
+  menus.close();
   if (!notes.length) return toasts.say(t('selectFirst'));
   if (!(await openVault())) return;
   const on = !notes.every((n) => n.protected);
@@ -705,13 +706,13 @@ export async function checkUpdate(quiet = false): Promise<void> {
 export async function showUpdate(): Promise<void> {
   const offer = app.update;
   if (!offer) return;
-  const drawn = offer.notes ? await api.render(offer.notes, app.look).catch(() => null) : null;
+  const notes = offer.notes ? await api.render(offer.notes, app.look).catch(() => null) : null;
   app.downloaded = null;
   await dialogs.ask({
     title: t(offer.beta ? 'updateTitleBeta' : 'updateTitle', { v: offer.version }),
-    text: t(!offer.direct ? 'updateByHand' : app.mobile ? 'updateTextPhone' : 'updateText'),
-    html: drawn?.html,
-    brief: true,
+    text: t(!offer.direct ? 'updateByHand' : viewport.mobile ? 'updateTextPhone' : 'updateText'),
+    body: notes ? drawn(notes.html, true) : undefined,
+    size: 'brief',
     confirm: t(offer.direct ? 'updateNow' : 'openPage'),
     cancel: t('later'),
     status: () => (app.downloaded === null ? t('updateStarting') : t('updateDownloading', { n: app.downloaded })),
@@ -746,7 +747,7 @@ export async function start(): Promise<void> {
   const { first } = await app.start();
   if (first) await guard(welcomeNote);
   const recent = app.visible.find((n) => !n.protected);
-  if (recent && app.kind !== 'tel') {
+  if (recent && viewport.kind !== 'phone') {
     await app.open(recent.id);
     app.screen = 'list';
   }

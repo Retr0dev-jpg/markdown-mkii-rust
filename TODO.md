@@ -3,8 +3,8 @@
 ## Bugs
 
 - [ ] The size of the window is saved outside `MKII_DATA_DIR`, so the tests change the window of the installed app.
-- [ ] On a phone the message at the bottom lies over the button for a new note and over the last items of a menu, until
-  it goes away.
+- [x] On a phone the message at the bottom lay over the button for a new note and over the last items of a menu. With
+  mkii-ui it stays above them.
 - [ ] On a screen at 100% the window opens with a page 1279 px wide, and `app.narrow` is `width < 1280`: the panel of the
   note becomes a drawer, and "links open notes and offer to create the missing ones" in `tests/app.test.mjs` fails. Either
   the threshold or the size of the window wants a look.
@@ -33,6 +33,8 @@
 - [ ] An update from inside the app, from one published version to the next: on Windows with the real key of the
   updater, on a real phone with the package of the release
 - [x] The choice of the icon on a real phone
+- [ ] The app with the look of mkii-ui on a real phone, on a real tablet and on Windows. So far only the tests, pictures
+  and the emulator
 - [ ] Windows Hello after the password was removed and chosen again
 
 ## Features
@@ -50,6 +52,7 @@
 - [x] New app icon, on Windows and on Android: the hand-drawn paragraph sign, graphite on a light grey tile.
 - [x] One picture of the app in the README
 - [x] Animations for menus, dialogs, screens and the list, with a switch in the settings to turn them off
+- [x] The look comes from mkii-ui, the library shared with the other apps
 
 ## Releases
 

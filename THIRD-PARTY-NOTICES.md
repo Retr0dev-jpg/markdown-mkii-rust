@@ -471,6 +471,9 @@ Figtree and JetBrains Mono are under the SIL Open Font License 1.1.
 | @codemirror/state | 6.7.6 | MIT |
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/view | 6.44.3 | MIT |
+| @floating-ui/core | 1.8.1 | MIT |
+| @floating-ui/dom | 1.8.1 | MIT |
+| @floating-ui/utils | 0.2.13 | MIT |
 | @fontsource-variable/figtree | 5.3.1 | OFL-1.1 |
 | @fontsource-variable/jetbrains-mono | 5.3.1 | OFL-1.1 |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |
@@ -505,12 +508,15 @@ Figtree and JetBrains Mono are under the SIL Open Font License 1.1.
 | axobject-query | 4.1.0 | Apache-2.0 |
 | clsx | 2.1.1 | MIT |
 | crelt | 1.0.7 | MIT |
+| d3-path | 3.1.1 | ISC |
+| d3-shape | 3.2.1 | ISC |
 | devalue | 6.0.4 | MIT |
 | esm-env | 1.2.2 | MIT |
 | esrap | 2.4.2 | MIT |
 | is-reference | 3.0.3 | MIT |
 | locate-character | 3.0.0 | MIT |
 | magic-string | 0.30.21 | MIT |
+| mkii-ui | 0.2.0 | LGPL-3.0-only |
 | style-mod | 4.1.5 | MIT |
 | svelte | 5.61.1 | MIT |
 | w3c-keyname | 2.2.8 | MIT |

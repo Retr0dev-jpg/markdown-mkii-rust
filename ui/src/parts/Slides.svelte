@@ -1,18 +1,27 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { IconButton, portal, viewport } from 'mkii-ui';
   import { onMount, untrack } from 'svelte';
 
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
-  import Icon from './Icon.svelte';
+  import Drawn from './Drawn.svelte';
 
   let props: { pages: string[] } = $props();
   // Closing empties the source before this part goes away.
   const pages = untrack(() => props.pages);
 
   let at = $state(0);
-  let box: HTMLElement;
   let from = 0;
+
+  const moved = portal();
+
+  /** Above everything, the note of a phone included, and with the keyboard. */
+  function stage(box: HTMLElement): (() => void) | void {
+    const back = moved(box);
+    box.focus();
+    return back;
+  }
 
   const go = (to: number) => (at = Math.max(0, Math.min(pages.length - 1, to)));
 
@@ -24,24 +33,31 @@
   }
 
   onMount(() => {
-    box.focus();
-    if (app.mobile) return;
+    if (viewport.mobile) return;
     const win = getCurrentWindow();
     void win.setFullscreen(true);
     return () => void win.setFullscreen(false);
   });
 </script>
 
+<span class="mark">
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<section class="show" tabindex="0" aria-label={t('slides')} bind:this={box} onkeydown={keydown} ontouchstart={(e) => (from = e.touches[0]?.clientX ?? 0)} ontouchend={(e) => {
+<section class="show" data-surface="sheet" tabindex="0" aria-label={t('slides')} {@attach stage} onkeydown={keydown} ontouchstart={(e) => (from = e.touches[0]?.clientX ?? 0)} ontouchend={(e) => {
   const moved = (e.changedTouches[0]?.clientX ?? from) - from;
   if (Math.abs(moved) > 60) go(at + (moved < 0 ? 1 : -1));
 }}>
-  {#key at}<div class="page"><article class="doc">{@html pages[at] ?? ''}</article></div>{/key}
+  {#key at}<div class="page"><Drawn html={pages[at] ?? ''} /></div>{/key}
   <div class="turn">
-    <button class="ib" aria-label={t('back')} disabled={at === 0} onclick={() => go(at - 1)}><Icon name="left" /></button>
+    <IconButton icon="left" label={t('back')} disabled={at === 0} onclick={() => go(at - 1)} />
     <span aria-live="polite">{t('slideN', { n: at + 1, total: pages.length })}</span>
-    <button class="ib" aria-label={t('nextSlide')} disabled={at === pages.length - 1} onclick={() => go(at + 1)}><Icon name="right" /></button>
-    <button class="ib" aria-label={t('close')} title={t('close')} onclick={() => (app.slides = null)}><Icon name="close" /></button>
+    <IconButton icon="right" label={t('nextSlide')} disabled={at === pages.length - 1} onclick={() => go(at + 1)} />
+    <IconButton icon="close" label={t('close')} onclick={() => (app.slides = null)} />
   </div>
 </section>
+</span>
+
+<style>
+  .mark {
+    display: contents;
+  }
+</style>

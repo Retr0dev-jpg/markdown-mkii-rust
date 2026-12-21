@@ -8,7 +8,7 @@ Short guide for AI agents and new contributors. Documentation, code and comments
 | --- | --- |
 | `crates/core` | Everything that does not need a window: archive (`store`), keys (`crypto`), Markdown to HTML (`markdown`), text commands (`tools`), import and export (`transfer`), the archive of the first program (`legacy`), settings. |
 | `app` | Tauri: window, commands called by the interface, system dialogs, biometrics. `gen/android` is the Android project and is kept in git. |
-| `ui` | Svelte interface. `src/lib` has the state and the logic, `src/parts` the pieces of the screen, `src/lib/gen` the types generated from Rust. |
+| `ui` | Svelte interface, made of the pieces of the library [mkii-ui](https://github.com/Retr0dev-jpg/mkii-ui). `src/lib` has the state and the logic, `src/parts` the pieces of the screen, `src/lib/gen` the types generated from Rust, `src/styles/app.css` only what belongs to a note. |
 | `tests` | Checks that drive the real app, on Windows and on Android. |
 | `docs` | Architecture, protected notes, development, limits. |
 
@@ -35,9 +35,10 @@ with a debug package and deletes its data: see [docs/development.md](docs/develo
 - **Keys and passwords** live in `Zeroizing`.
 - **The interface never sees a path.** Dialogs open in `app/src/files.rs`; dropped files wait in `State`.
 - **Permissions** in `app/capabilities` stay minimal: a new need becomes a command of ours, not a general permission.
-- **HTML** shown in the page comes only from `markdown::html`, which cleans it. Nothing else may use `{@html}`.
+- **HTML** shown in the page comes only from `markdown::html`, which cleans it. Nothing else may use `{@html}`: it is written once, in `parts/Drawn.svelte`.
+- **The look** comes from mkii-ui. A button, a field, a menu, a colour or a size that is not about notes is changed there, and no global class is written here for something the library has. The tests find its pieces by role and name, never by its class names.
 - **Text changes** go through `NoteEditor`, so undo works, and reach the archive through `Saver`, so nothing typed is lost.
-- **Texts of the interface** are in `ui/src/lib/i18n.svelte.ts`, in both languages.
+- **Texts of the interface** are in `ui/src/lib/i18n.svelte.ts`, in both languages, the few words of the library's pieces included (`setTexts` in `App.svelte`).
 - **Types** shared with the interface derive `TS` in Rust; `cargo test -p mkii-core` writes them again.
 - **Trial data:** set `MKII_DATA_DIR`. Never test on the real archive.
 - **Version:** only in `Cargo.toml`, with a section in `CHANGELOG.md`. A new one on `main` publishes a release.

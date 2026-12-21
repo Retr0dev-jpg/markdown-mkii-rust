@@ -52,24 +52,37 @@ line, used to keep the two panes aligned. `patch.ts` replaces only the blocks th
 Pictures are served by the private address `att:`, which answers only with images. Web pictures appear only if the user
 allows them. Links open in the browser of the system, and the page itself cannot navigate anywhere.
 
+## The look
+
+The look and the behaviour that are not about notes come from [mkii-ui](https://github.com/Retr0dev-jpg/mkii-ui), a
+library shared with other apps: colours and sizes, buttons, fields, menus, questions, messages, the search box, the
+settings, the bars of the three screen sizes, what Esc and the back button close, the movements. `App.svelte` draws
+`Root` and `AppFrame` and says what goes where; the parts in `ui/src/parts` are made of its pieces. A change of the
+look is made in the library, not here.
+
+Ours are only the things of a note: the text editor, the preview, the board, the slides, the find bar and the sheet for
+the printer, styled in `ui/src/styles/app.css`, and `doc.css`, the look of a drawn note, which exported pages share.
+
+The words the pieces say by themselves are given to the library from `i18n.svelte.ts`, with `setTexts`.
+
 ## Screen sizes
 
-`app.kind` follows the width: phone below 720, tablet below 1100, PC above. The same parts are arranged in
-`App.svelte`. On Android `MainActivity.kt` tells the page how much space the system bars and the keyboard take, because not
-every web view does.
+`viewport.kind` of the library follows the width: phone below 720, tablet below 1100, PC above. The same parts are
+arranged in `App.svelte`. On a phone the open note is a screen that slides over the list and over the bar at the bottom.
+On Android `MainActivity.kt` tells the page how much space the system bars and the keyboard take, because not every web
+view does.
 
 The colours come from one hue and one intensity in CSS (`oklch`), so an accent colour also tints the background.
 
 ## Motion
 
-What comes, goes or changes place uses the transitions of Svelte, all in `lib/motion.ts`. Each is decided when it starts,
-from the size of the screen and from what the app showed before: on a phone a note slides over the list and menus rise as
-sheets, on a wide window they only fade and drift a little. States that change in place, such as a switch, are CSS
-transitions in `app.css`.
+What comes, goes or changes place uses the transitions of Svelte. The pieces of the library move by themselves;
+`lib/motion.ts` has the three movements that depend on what the app showed before: the list, the note after the
+settings, a pane of the note after a change of view. Each is decided when it starts.
 
-The `animations` setting, or a system that asks for less motion, makes every transition last nothing and puts `still` on
-`.app`, which stops the CSS ones. Closing a menu or a dialog gives the focus back at once, not when it has finished leaving,
-and nothing that saves or types waits for a movement. The sheet for printing never moves.
+The `animations` setting, or a system that asks for less motion, makes every transition last nothing. Closing a menu or
+a dialog gives the focus back at once, not when it has finished leaving, and nothing that saves or types waits for a
+movement. The sheet for printing never moves.
 
 ## Files
 

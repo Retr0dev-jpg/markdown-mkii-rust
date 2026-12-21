@@ -24,7 +24,7 @@ export async function open(hooks) {
   });
 
   const press = (keys) => session.page.keyboard.press(keys);
-  const saved = () => session.page.waitForFunction(() => document.querySelector('.stat .sv')?.textContent.trim() === 'Salvato');
+  const saved = () => session.page.waitForFunction(() => document.querySelector('[data-saving]')?.textContent.trim() === 'Salvato');
   return Object.assign(session, {
     start,
     press,
@@ -35,10 +35,10 @@ export async function open(hooks) {
     },
     editor: () => session.page.locator('.cm-content'),
     text: () => session.page.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n')),
-    titles: () => session.page.locator('.card .ct').allTextContents(),
-    toast: (words) => session.page.locator('.toast', { hasText: words }).waitFor(),
+    titles: () => session.page.locator('[data-note-id]').evaluateAll((rows) => rows.map((row) => row.dataset.title)),
+    toast: (words) => session.page.locator('[role="status"]:not([role="dialog"] *)', { hasText: words }).waitFor(),
     button: (name) => session.page.getByRole('button', { name, exact: true }),
-    menu: (name) => session.page.getByRole('menuitem', { name }),
+    menu: (name) => session.page.getByRole('menuitem', { name }).or(session.page.getByRole('menuitemcheckbox', { name })),
     create: async (words) => {
       await press('Control+n');
       await session.page.waitForFunction(() => document.activeElement?.classList.contains('cm-content'));
@@ -47,13 +47,13 @@ export async function open(hooks) {
       await saved();
     },
     open: async (title) => {
-      await session.page.locator('.card', { has: session.page.locator('.ct', { hasText: title }) }).first().click();
-      await session.page.waitForFunction((t) => document.querySelector('.card.on .ct')?.textContent.includes(t), title);
+      await session.page.locator(`[data-note-id][data-title*="${title}"]`).first().click();
+      await session.page.waitForFunction((t) => document.querySelector('[data-note-id]:has([aria-current="true"])')?.dataset.title.includes(t), title);
     },
     run: async (command) => {
       await press('Control+p');
-      await session.page.locator('.spot input').fill(command);
-      await session.page.locator('.ri.on', { hasText: command }).waitFor();
+      await session.page.getByRole('combobox').fill(command);
+      await session.page.locator('[role="option"][aria-selected="true"]', { hasText: command }).waitFor();
       await press('Enter');
     },
   });

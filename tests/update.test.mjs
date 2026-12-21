@@ -61,23 +61,23 @@ const app = await openApp({ after, afterEach });
 const { button, toast } = app;
 const page = new Proxy({}, { get: (_, name) => (typeof app.page[name] === 'function' ? app.page[name].bind(app.page) : app.page[name]) });
 
-const row = () => page.locator('.sw-r', { hasText: 'Nuova versione' });
+const row = () => page.locator('[data-row]', { hasText: 'Nuova versione' });
 const channel = (name) => page.getByRole('group', { name: 'Canale' }).getByRole('button', { name }).click();
 const about = async () => {
   await button('Impostazioni').click();
-  await page.locator('.sn .si', { hasText: 'Informazioni' }).click();
+  await page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Informazioni', exact: true }).click();
 };
-const later = () => page.locator('.dlg').getByRole('button', { name: 'Più tardi' }).click();
+const later = () => page.locator('[role="dialog"]').getByRole('button', { name: 'Più tardi' }).click();
 
 test('the app says at the start that there is a new version', { skip }, async () => {
-  await page.locator('.toast', { hasText: `È disponibile la versione ${first}.` }).waitFor({ timeout: 20_000 });
-  await page.locator('.toast button', { hasText: 'Vedi' }).click();
-  await page.locator('.dlg h2', { hasText: heading(first) }).waitFor();
-  assert.deepEqual(await page.locator('.dlg .doc li').allTextContents(), [`La prima novità di ${first}`, 'La seconda']);
+  await page.locator('[role="status"]:not([role="dialog"] *)', { hasText: `È disponibile la versione ${first}.` }).waitFor({ timeout: 20_000 });
+  await page.locator('[role="status"]:not([role="dialog"] *) button', { hasText: 'Vedi' }).click();
+  await page.locator('[role="dialog"] h2', { hasText: heading(first) }).waitFor();
+  assert.deepEqual(await page.locator('[role="dialog"] .doc li').allTextContents(), [`La prima novità di ${first}`, 'La seconda']);
   // This release has no installer, so the app only shows where the version is.
-  await page.locator('.dlg').getByRole('button', { name: 'Apri la pagina' }).waitFor();
+  await page.locator('[role="dialog"]').getByRole('button', { name: 'Apri la pagina' }).waitFor();
   await later();
-  assert.equal(await page.locator('button.news[aria-label="Impostazioni"]').count(), 1);
+  assert.equal(await page.locator('button[data-news][aria-label="Impostazioni"]').count(), 1);
 });
 
 test('the beta channel offers the trial versions too', { skip }, async () => {
@@ -85,11 +85,11 @@ test('the beta channel offers the trial versions too', { skip }, async () => {
   await row().getByText(`È disponibile la versione ${first}.`).waitFor();
   await channel('Beta');
   await row().getByRole('button', { name: 'Cerca ora' }).click();
-  await page.locator('.dlg h2', { hasText: 'Versione 99.0.0-beta.1, di prova' }).waitFor();
+  await page.locator('[role="dialog"] h2', { hasText: 'Versione 99.0.0-beta.1, di prova' }).waitFor();
   await later();
   await channel('Stabile');
   await row().getByRole('button', { name: 'Cerca ora' }).click();
-  await page.locator('.dlg h2', { hasText: 'Versione 98.0.0' }).waitFor();
+  await page.locator('[role="dialog"] h2', { hasText: 'Versione 98.0.0' }).waitFor();
   await later();
 });
 
@@ -98,7 +98,7 @@ test('nothing newer and a server that fails are told apart', { skip }, async () 
   await channel('Beta');
   await row().getByRole('button', { name: 'Cerca ora' }).click();
   await row().getByText('Hai già l’ultima versione.').waitFor();
-  assert.equal(await page.locator('button.news').count(), 0);
+  assert.equal(await page.locator('button[data-news]').count(), 0);
   answer = null;
   await row().getByRole('button', { name: 'Cerca ora' }).click();
   await toast('GitHub non risponde');
@@ -107,9 +107,9 @@ test('nothing newer and a server that fails are told apart', { skip }, async () 
 test('an installer that the key of the updater did not sign is refused', { skip: skip || (process.platform !== 'win32' && 'the updater is for Windows') }, async () => {
   answer = [{ ...release('97.0.0'), assets: [{ name: INSTALLER, size: 16 }, { name: 'latest.json', size: 1 }] }];
   await row().getByRole('button', { name: 'Cerca ora' }).click();
-  await page.locator('.dlg h2', { hasText: 'Versione 97.0.0' }).waitFor();
-  await page.locator('.dlg').getByRole('button', { name: 'Aggiorna' }).click();
-  await page.locator('.dlg', { hasText: 'L’aggiornamento non è riuscito.' }).waitFor({ timeout: 30_000 });
+  await page.locator('[role="dialog"] h2', { hasText: 'Versione 97.0.0' }).waitFor();
+  await page.locator('[role="dialog"]').getByRole('button', { name: 'Aggiorna' }).click();
+  await page.locator('[role="dialog"]', { hasText: 'L’aggiornamento non è riuscito.' }).waitFor({ timeout: 30_000 });
   // It was downloaded and then thrown away: the refusal is about the signature, not about the network.
   assert.ok(asked.includes(`${FILES}${INSTALLER}`));
   await later();
@@ -124,7 +124,7 @@ test('the check at the start can be turned off', { skip }, async () => {
   asked.length = 0;
   await wait(7000);
   assert.deepEqual(asked, []);
-  assert.equal(await page.locator('.toast').count(), 0);
+  assert.equal(await page.locator('[role="status"]:not([role="dialog"] *)').count(), 0);
 });
 
 test('the page has no errors', () => assert.deepEqual(app.errors, []));

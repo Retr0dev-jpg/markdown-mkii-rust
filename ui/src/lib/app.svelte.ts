@@ -1,6 +1,7 @@
 /** What the app shows and the note that is open. Everything the user starts is in `actions.ts`. */
+import { dialogs, menus, type Platform, toasts, viewport } from 'mkii-ui';
+
 import { api, type Look, type NewNote, type Note, type Offer, type Outline, type Patch, type Settings, type State, type Vault, type VaultStatus } from './api';
-import { dialogs, toasts } from './dialog.svelte';
 import { NoteEditor } from './editor';
 import { language, problem, t } from './i18n.svelte';
 import { Saver, type SaveState } from './saver';
@@ -9,7 +10,6 @@ export type Section = 'all' | 'favorites' | 'archive' | 'trash' | `cat:${string}
 export type View = 'write' | 'split' | 'read' | 'board';
 export type PanelTab = 'outline' | 'links' | 'versions' | 'details';
 export type Page = 'look' | 'editor' | 'writing' | 'preview' | 'export' | 'keys' | 'labels' | 'security' | 'data' | 'about';
-export type Menu = 'new' | 'headings' | 'insert' | 'more' | 'card' | 'bulk' | null;
 export type Place = 'list' | 'note' | 'library' | 'search' | 'settings';
 
 /** The colours a note can have. The first is none. */
@@ -43,14 +43,8 @@ class App {
   vault = $state.raw<VaultStatus>({ configured: false, unlocked: false, hideDetails: false, device: false, hint: false });
   notes = $state.raw<Note[]>([]);
 
-  // The window
-  width = $state(innerWidth);
-  systemDark = $state(false);
-  kind = $derived<'tel' | 'tab' | 'pc'>(this.width < 720 ? 'tel' : this.width < 1100 ? 'tab' : 'pc');
-  /** Not enough room for the panel of the note beside the text. */
-  narrow = $derived(this.kind === 'pc' ? this.width < 1280 : this.kind === 'tab' && this.width < 1000);
-  mobile = $derived(this.platform === 'android' || this.platform === 'ios');
-  dark = $derived(this.settings.theme === 'dark' || (this.settings.theme === 'auto' && this.systemDark));
+  // The size of the window and the system it runs on are in `viewport`, of the library.
+  dark = $derived(this.settings.theme === 'dark' || (this.settings.theme === 'auto' && viewport.systemDark));
   look = $derived<Look>({
     accent: this.settings.accent,
     dark: this.dark,
@@ -67,29 +61,16 @@ class App {
   /** The command whose shortcut is being chosen: the keys do nothing else. */
   listening = $state<string | null>(null);
   searching = $state(false);
-  #menu = $state<Menu>(null);
-  /** Gives the keyboard back to where it was before the open menu took it. Set by the menu. */
-  menuClosed: (() => void) | null = null;
   panel = $state(false);
   tab = $state<PanelTab>('outline');
   focus = $state(false);
+  /** The text of the note has the keyboard. */
+  typing = $state(false);
   sideHidden = $state(false);
   slides = $state.raw<string[] | null>(null);
   print = $state('');
   /** What a phone shows: one thing at a time. */
   place = $derived<Place>(this.searching ? 'search' : this.settingsOpen ? 'settings' : this.screen);
-
-  get menu(): Menu {
-    return this.#menu;
-  }
-
-  set menu(next: Menu) {
-    if (next === this.#menu) return;
-    // At once: the menu may stay on the screen a moment more, while it leaves.
-    this.menuClosed?.();
-    this.menuClosed = null;
-    this.#menu = next;
-  }
 
   // The list
   section = $state<Section>('all');
@@ -103,6 +84,13 @@ class App {
   card = $state.raw<{ note: Note; x: number; y: number } | null>(null);
 
   live = $derived(this.notes.filter((n) => n.state === 'live'));
+  /** The four places of the library, with how many notes each one holds. */
+  sections = $derived([
+    { id: 'all', name: 'allNotes', icon: 'notes', count: this.live.length },
+    { id: 'favorites', name: 'favorites', icon: 'star', count: this.live.filter((n) => n.favorite).length },
+    { id: 'archive', name: 'archive', icon: 'archive', count: this.notes.filter((n) => n.state === 'archived').length },
+    { id: 'trash', name: 'trash', icon: 'trash', count: this.notes.filter((n) => n.state === 'trash').length },
+  ] as const);
   categories = $derived(count(this.live.map((n) => n.category).filter(Boolean)));
   tags = $derived(count(this.live.flatMap((n) => n.tags)));
   visible = $derived.by(() => {
@@ -126,7 +114,7 @@ class App {
 
   note = $derived(this.notes.find((n) => n.id === this.id) ?? null);
   editable = $derived(this.status === 'ready' && this.note?.state !== 'trash');
-  shown = $derived<View>(this.kind === 'tel' && this.view === 'split' ? 'read' : this.view);
+  shown = $derived<View>(viewport.kind === 'phone' && this.view === 'split' ? 'read' : this.view);
   showSource = $derived(this.status === 'ready' && (this.shown === 'write' || this.shown === 'split'));
   showPreview = $derived(this.status === 'ready' && (this.shown === 'read' || this.shown === 'split'));
 
@@ -178,6 +166,7 @@ class App {
       folder: boot.folder,
       view: boot.settings.view,
     });
+    viewport.platform = boot.platform as Platform;
     language.set(boot.settings.lang);
     this.ready = true;
     return { first: boot.first };
@@ -229,7 +218,7 @@ class App {
   }
 
   async open(id: string): Promise<void> {
-    this.menu = null;
+    menus.close();
     this.searching = false;
     this.settingsOpen = false;
     this.screen = 'note';
@@ -325,7 +314,7 @@ class App {
     this.hideText();
     this.id = null;
     this.status = 'none';
-    if (this.kind === 'tel') this.screen = 'list';
+    if (viewport.kind === 'phone') this.screen = 'list';
   }
 
   /** Creates a note and opens it ready to write. `line` is where the cursor goes. */
@@ -342,7 +331,7 @@ class App {
       this.filtering = false;
       this.settingsOpen = false;
       this.searching = false;
-      this.menu = null;
+      menus.close();
       this.screen = 'note';
       this.show(made.note.id, made.text);
       this.untouched = { id: made.note.id, text: made.text };
@@ -361,7 +350,7 @@ class App {
 
   /** The view where the text can be written. */
   get writing(): View {
-    return this.kind === 'tel' ? 'write' : 'split';
+    return viewport.kind === 'phone' ? 'write' : 'split';
   }
 
   setView(view: View): void {
@@ -492,36 +481,12 @@ class App {
     this.searching = false;
   }
 
-  // Going back, for the button of Android and for Esc
-
-  canBack = $derived(
-    !!dialogs.current ||
-      !!this.slides ||
-      !!this.menu ||
-      this.searching ||
-      this.settingsOpen ||
-      this.selecting ||
-      (this.kind === 'tel' && (this.panel || this.screen !== 'list')),
-  );
-
-  back(): boolean {
-    if (dialogs.current) dialogs.close(false);
-    else if (this.slides) this.slides = null;
-    else if (this.menu) this.menu = null;
-    else if (this.searching) this.searching = false;
-    else if (this.kind === 'tel' && this.panel && !this.settingsOpen) this.panel = false;
-    else if (this.settingsOpen && this.kind === 'tel' && this.pageOpen) this.pageOpen = false;
-    else if (this.settingsOpen) this.settingsOpen = false;
-    else if (this.selecting) this.select(false);
-    else if (this.kind === 'tel' && this.screen !== 'list') this.toList();
-    else return false;
-    return true;
-  }
+  // What Esc and the back button of Android close is said by each part, with `back` of the library.
 
   toList(): void {
     this.leave();
     this.panel = false;
-    this.menu = null;
+    menus.close();
     this.screen = 'list';
   }
 
@@ -534,9 +499,9 @@ class App {
     this.section = section;
     this.settingsOpen = false;
     this.searching = false;
-    this.menu = null;
+    menus.close();
     this.select(false);
-    if (this.kind !== 'pc') this.screen = 'list';
+    if (viewport.kind !== 'pc') this.screen = 'list';
   }
 }
 

@@ -56,7 +56,7 @@ async function start() {
   page.setDefaultTimeout(8_000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.waitForSelector('.card');
+  await page.waitForSelector('[data-note-id]');
 }
 
 /** A real touch. The page covers the whole screen, so its pixels are those of the screen. */
@@ -109,14 +109,14 @@ async function pickFolder(name) {
 }
 
 const button = (name) => page.getByRole('button', { name, exact: true });
-const menu = (name) => page.getByRole('menuitem', { name });
+const menu = (name) => page.getByRole('menuitem', { name }).or(page.getByRole('menuitemcheckbox', { name }));
 const type = (words) => shell(`input text '${words.replaceAll(' ', '%s')}'`);
 const text = () => page.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'));
-const saved = () => page.waitForFunction(() => document.querySelector('.nh .kb')?.textContent.trim() === 'Salvato');
-const toast = (words) => page.locator('.toast', { hasText: words }).waitFor();
-const card = (title) => page.locator('.card', { hasText: title });
+const saved = () => page.waitForFunction(() => document.querySelector('[data-saving]')?.textContent.trim() === 'Salvato');
+const toast = (words) => page.locator('[role="status"]:not([role="dialog"] *)', { hasText: words }).waitFor();
+const card = (title) => page.locator('[data-note-id]', { hasText: title });
 // A list that a note is covering is still there for a moment: it does not count.
-const list = () => until('The list', async () => (await page.locator('.fab:not([inert] *)').count()) || (await shell(BACK), await wait(500), false));
+const list = () => until('The list', async () => (await page.locator('button:not([inert] *)', { hasText: 'Nuova nota' }).count()) || (await shell(BACK), await wait(500), false));
 const keyboard = async () => (await shell('dumpsys input_method')).includes('mInputShown=true');
 
 before(async () => {
@@ -138,16 +138,16 @@ after(async () => {
 test('the page stays clear of the system bars', async () => {
   const bars = await page.evaluate(() => ['top', 'bottom'].map((s) => parseFloat(document.documentElement.style.getPropertyValue(`--bar-${s}`))));
   assert.ok(bars.every((b) => b > 0), bars.join());
-  const box = await page.locator('.bar').boundingBox();
+  const box = await page.getByRole('navigation', { name: 'Navigazione' }).boundingBox();
   assert.ok(box.y + box.height <= (await page.evaluate(() => innerHeight)) - bars[1] + 1);
 });
 
 test('a new note is written above the keyboard', async () => {
   const before = await page.evaluate(() => innerHeight);
-  await tap(page.locator('.fab'));
+  await tap(page.getByRole('button', { name: 'Nuova nota', exact: true }));
   await until('The keyboard', keyboard);
   await until('The smaller page', () => page.evaluate((h) => innerHeight < h - 150, before));
-  const bar = await page.locator('.fb').boundingBox();
+  const bar = await page.locator('[role="toolbar"]').boundingBox();
   assert.ok(bar.y + bar.height <= (await page.evaluate(() => innerHeight)) + 1);
   await type('Dal telefono');
   await shell('input keyevent 66');
@@ -161,11 +161,11 @@ test('a new note is written above the keyboard', async () => {
 
 test('the back button closes one thing at a time', async () => {
   await tap(button('Altre azioni'));
-  await page.locator('.pop').waitFor();
+  await page.locator('[role="menu"]').waitFor();
   await until('The end of the menu', async () => {
     await shell(BACK);
     await wait(400);
-    return !(await page.locator('.pop').count());
+    return !(await page.locator('[role="menu"]').count());
   });
   assert.equal(await page.locator('.cm-content').count(), 1);
   await list();
@@ -216,30 +216,30 @@ async function longTouch(target) {
 
 test('a long touch selects notes', async () => {
   await longTouch(card('Dal telefono'));
-  assert.equal(await page.locator('.card.on').count(), 1);
+  assert.equal(await page.locator('[data-note-id] [aria-pressed="true"]').count(), 1);
   await shell(BACK);
-  await page.locator('.fab').waitFor();
+  await page.getByRole('button', { name: 'Nuova nota', exact: true }).waitFor();
 });
 
 test('the selected notes are changed from a sheet that stays on the screen', async () => {
   await longTouch(card('Dal telefono'));
   await tap(button('Azioni sulle note selezionate'));
   // It is measured where it stops, not while it rises.
-  await (await page.locator('.pop').elementHandle()).waitForElementState('stable');
-  const sheet = await page.locator('.pop').boundingBox();
+  await (await page.locator('[role="menu"]').elementHandle()).waitForElementState('stable');
+  const sheet = await page.locator('[role="menu"]').boundingBox();
   const screen = await page.evaluate(() => innerHeight);
   assert.ok(sheet.y >= 0 && sheet.height > 200 && sheet.y + sheet.height <= screen + 1, `the sheet goes from ${sheet.y} for ${sheet.height} on a screen of ${screen}`);
   await tap(menu('Aggiungi ai preferiti'));
-  await card('Dal telefono').locator('.st2').waitFor();
+  await card('Dal telefono').locator('[data-star]').waitFor();
   await shell(BACK);
-  await page.locator('.fab').waitFor();
+  await page.getByRole('button', { name: 'Nuova nota', exact: true }).waitFor();
 });
 
 test('the icon in the launcher changes when the app leaves the screen', async () => {
   const launcher = () => shell(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${APP}`);
   const choose = async (name, alias) => {
     await tap(button('Impostazioni'));
-    await tap(page.locator('.sn .si', { hasText: 'Aspetto' }));
+    await tap(page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Aspetto', exact: true }));
     await tap(page.locator('.aics').getByRole('button', { name, exact: true }));
     await list();
     // Changing it at once would close the app under the eyes of the user.
@@ -274,15 +274,15 @@ test('a folder becomes notes, with its folders as categories and with its pictur
   await shell(`echo ${PNG} | base64 -d > ${folder}/Viaggi/foto.png`);
   await shell(`printf '# Nascosta\\n' > ${folder}/.nascosta/nascosta.md`);
   // The message about the file of the last test lies over the lower part of the menu.
-  await page.locator('.toast').waitFor({ state: 'detached' });
+  await page.locator('[role="status"]:not([role="dialog"] *)').waitFor({ state: 'detached' });
   await tap(button('Modelli e importazione'));
   await tap(menu('Importa cartella'));
   await pickFolder('mkii-cartella');
   await toast('Note importate: 2');
   assert.equal(await card('Nascosta').count(), 0);
 
-  await tap(page.locator('.bar .nv').nth(2));
-  await tap(page.locator('.side .si', { hasText: 'Viaggi' }));
+  await tap(page.getByRole('navigation', { name: 'Navigazione' }).getByRole('button').nth(2));
+  await tap(page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: 'Viaggi' }));
   await card('Roma').waitFor();
   assert.equal(await card('Lista').count(), 0);
   await tap(card('Roma'));
@@ -290,8 +290,8 @@ test('a folder becomes notes, with its folders as categories and with its pictur
   await page.waitForFunction(() => document.querySelector('.doc img')?.naturalWidth === 1);
   await tap(button('Scrivi'));
   await list();
-  await tap(page.locator('.bar .nv').nth(2));
-  await tap(page.locator('.side .si', { hasText: 'Tutte le note' }));
+  await tap(page.getByRole('navigation', { name: 'Navigazione' }).getByRole('button').nth(2));
+  await tap(page.getByRole('navigation', { name: 'Libreria' }).getByRole('button', { name: 'Tutte le note' }));
   await tap(card('Lista'));
   assert.match(await text(), /Vedi \[\[Roma\]\]\./);
   await list();
@@ -314,8 +314,8 @@ test('a note is given to the print service of the system', async () => {
 
 test('a backup is written where the user wants and brings the notes back', async () => {
   await shell('rm -f /sdcard/Download/*.mkii');
-  await tap(page.locator('.bar .nv').nth(3));
-  await tap(page.locator('.sn .si', { hasText: 'Dati' }));
+  await tap(page.getByRole('navigation', { name: 'Navigazione' }).getByRole('button').nth(3));
+  await tap(page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Dati', exact: true }));
   await tap(page.getByRole('button', { name: 'Crea backup' }));
   await touch(/^(Salva|Save)$/i);
   await toast('Backup salvato');
@@ -329,10 +329,10 @@ test('a backup is written where the user wants and brings the notes back', async
   await tap(menu('Sposta nel cestino'));
   await until('The note in the trash', async () => !(await card('Dal file').count()));
   await list();
-  await tap(page.locator('.bar .nv').nth(3));
-  if (!(await page.getByRole('button', { name: 'Scegli file' }).count())) await tap(page.locator('.sn .si', { hasText: 'Dati' }));
+  await tap(page.getByRole('navigation', { name: 'Navigazione' }).getByRole('button').nth(3));
+  if (!(await page.getByRole('button', { name: 'Scegli file' }).count())) await tap(page.getByRole('region', { name: /Impostazioni|Settings/ }).getByRole('button', { name: 'Dati', exact: true }));
   await tap(page.getByRole('button', { name: 'Scegli file' }));
-  await tap(page.locator('.dlg .yes'));
+  await tap(page.locator('[role="dialog"] button[type="submit"]'));
   await pick(name);
   await card('Dal file').waitFor();
 });
@@ -350,23 +350,23 @@ test('protected notes lock, and their text stays out of the screenshots', async 
   await tap(card('Dal telefono'));
   await tap(button('Altre azioni'));
   await tap(menu('Proteggi nota'));
-  await tap(page.locator('.dlg input').first());
+  await tap(page.locator('[role="dialog"] input').first());
   await type(SECRET);
-  await tap(page.locator('.dlg input').nth(1));
+  await tap(page.locator('[role="dialog"] input').nth(1));
   await type(SECRET);
-  await tap(page.locator('.dlg .yes'));
-  await page.locator('.rc code').waitFor({ timeout: 40_000 });
-  await tap(page.locator('.dlg .yes'));
+  await tap(page.locator('[role="dialog"] button[type="submit"]'));
+  await page.locator('[role="dialog"] code').waitFor({ timeout: 40_000 });
+  await tap(page.locator('[role="dialog"] button[type="submit"]'));
   await toast('Nota protetta');
   await until('The protected screen', async () => /SECURE/.test(await shell(`dumpsys window windows | grep -A12 ${APP}/ | grep "fl="`)));
 
   await shell(`am force-stop ${APP}`);
   await start();
   await tap(card('Dal telefono'));
-  await tap(page.locator('.lock input'));
+  await tap(page.locator('form:not([role="dialog"] *) input'));
   await type(SECRET);
   await shell('input keyevent 66');
-  await page.locator('.lock').waitFor({ state: 'detached', timeout: 40_000 });
+  await page.locator('form:not([role="dialog"] *)').waitFor({ state: 'detached', timeout: 40_000 });
   await until('The text', () => page.evaluate(() => document.querySelector('.cm-content, .doc').textContent.includes('parola')));
   await list();
 });

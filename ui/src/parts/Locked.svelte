@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Button, LockScreen, PasswordField, viewport } from 'mkii-ui';
+
   import { openVault, recover, unlock, unlockWithDevice } from '../lib/actions';
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { problem, t } from '../lib/i18n.svelte';
-  import { turn } from '../lib/motion';
-  import Icon from './Icon.svelte';
 
   let password = $state('');
   let wrong = $state('');
@@ -17,8 +17,7 @@
 
   const device = $derived(app.vault.device && app.device);
 
-  async function submit(e: SubmitEvent): Promise<void> {
-    e.preventDefault();
+  async function submit(): Promise<void> {
     if (!password || busy) return;
     busy = true;
     wrong = '';
@@ -32,24 +31,36 @@
   }
 </script>
 
-<form class="lock" onsubmit={submit} in:turn>
-  <span class="big"><Icon name="lock" /></span>
-  <h2>{t('lockedTitle')}</h2>
-  <p>{t('lockedText')}</p>
+<LockScreen title={t('lockedTitle')} text={t('lockedText')} onsubmit={submit}>
   {#if !app.vault.configured}
-    <button type="button" class="btn pri" onclick={openVault}>{t('choosePassword')}</button>
+    <Button variant="main" size="xl" wide onclick={openVault}>{t('choosePassword')}</Button>
   {:else}
     {#if device}
-      <button type="button" class="btn pri" onclick={() => unlockWithDevice()}><Icon name={app.mobile ? 'finger' : 'face'} /><span>{t(app.mobile ? 'unlockFinger' : 'unlockHello')}</span></button>
+      <Button variant="main" size="xl" wide icon={viewport.mobile ? 'finger' : 'face'} onclick={() => unlockWithDevice()}>{t(viewport.mobile ? 'unlockFinger' : 'unlockHello')}</Button>
     {/if}
-    <input type="password" autocomplete="off" aria-label={t('password')} placeholder={t(device ? 'passwordOr' : 'password')} bind:value={password} disabled={busy} />
-    {#if wrong}<span class="warn" role="alert">{wrong}</span>{/if}
-    {#if !device || password}<button class="btn" class:pri={!device} disabled={!password || busy}>{t('unlock')}</button>{/if}
+    <PasswordField size="l" aria-label={t('password')} placeholder={t(device ? 'passwordOr' : 'password')} bind:value={password} disabled={busy} />
+    {#if wrong}<span class="wrong" role="alert">{wrong}</span>{/if}
+    {#if !device || password}<Button variant={device ? 'quiet' : 'main'} size="xl" wide type="submit" disabled={!password || busy}>{t('unlock')}</Button>{/if}
     {#if hint}
-      <p class="more">{hint}</p>
+      <p class="hint">{hint}</p>
     {:else if app.vault.hint}
-      <button type="button" class="plain" onclick={showHint}>{t('showHint')}</button>
+      <Button variant="link" onclick={showHint}>{t('showHint')}</Button>
     {/if}
-    <button type="button" class="plain" onclick={recover}>{t('forgot')}</button>
+    <Button variant="link" onclick={recover}>{t('forgot')}</Button>
   {/if}
-</form>
+</LockScreen>
+
+<style>
+  .wrong {
+    color: var(--bad);
+    font-weight: 600;
+  }
+
+  .hint {
+    max-width: 320px;
+    color: var(--ink2);
+    font-size: 14.5px;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+</style>

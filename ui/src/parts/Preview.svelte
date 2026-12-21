@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { EmptyState, toasts } from 'mkii-ui';
   import { onMount } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
   import { copy, guard, tick } from '../lib/actions';
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
-  import { toasts } from '../lib/dialog.svelte';
   import { t } from '../lib/i18n.svelte';
   import { pane as arrive } from '../lib/motion';
   import { patch } from '../lib/patch';
@@ -130,5 +130,5 @@
   <!-- The links inside are reached by the keyboard one by one. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
   <article class="doc" bind:this={doc} onclick={click} onauxclick={click} onkeydowncapture={key}></article>
-  {#if app.broken}<div class="empty">{t('previewFailed')}</div>{/if}
+  {#if app.broken}<EmptyState text={t('previewFailed')} />{/if}
 </div>

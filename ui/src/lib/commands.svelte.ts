@@ -1,9 +1,10 @@
 /** Every command with its name, icon and shortcut. The search, the menus and the settings read this list. */
+import { type IconName, menus, viewport } from 'mkii-ui';
+
 import * as act from './actions';
 import { app, type Page } from './app.svelte';
 import type { Key } from './i18n.svelte';
 import { t } from './i18n.svelte';
-import type { IconName } from './icons';
 
 export interface Command {
   id: string;
@@ -35,12 +36,12 @@ function panel(): void {
 
 function focus(): void {
   app.searching = false;
-  app.menu = null;
+  menus.close();
   app.focus = !app.focus;
 }
 
 export function search(): void {
-  app.menu = null;
+  menus.close();
   app.searching = true;
 }
 
@@ -109,9 +110,9 @@ export function shortcut(id: string): string {
 
 export function available(c: Command): boolean {
   if (c.id === 'print' && !act.canPrint()) return false;
-  if (c.id === 'split' && app.kind === 'tel') return false;
+  if (c.id === 'split' && viewport.kind === 'phone') return false;
   if (c.id === 'lock') return app.vault.unlocked;
-  if (c.when === 'pc') return app.kind === 'pc' && !app.mobile;
+  if (c.when === 'pc') return viewport.kind === 'pc' && !viewport.mobile;
   // Behind the settings the note is not on the screen.
   if (c.when === 'text') return app.editable && !app.settingsOpen;
   if (c.when === 'note') return app.status === 'ready' && !app.settingsOpen;
@@ -122,7 +123,7 @@ export function available(c: Command): boolean {
 export function nameOf(c: Command): string {
   if (c.id === 'protect' && app.note?.protected) return t('unprotect');
   if (c.id === 'focus' && app.focus) return t('leaveFocus');
-  if (c.id === 'share' && !app.mobile) return t('copyText');
+  if (c.id === 'share' && !viewport.mobile) return t('copyText');
   return t(c.name);
 }
 

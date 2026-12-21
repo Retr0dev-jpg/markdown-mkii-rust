@@ -23,6 +23,13 @@ npm run tauri android dev
 Set `MKII_DATA_DIR` to an empty folder to keep trial data away from your notes. With it set, the app may run beside the
 installed one and never looks for the archive of the first program.
 
+## The library of the interface
+
+The look comes from [mkii-ui](https://github.com/Retr0dev-jpg/mkii-ui), which `package.json` names by tag. To change it
+together with the app, clone it beside this folder, point at it with `"mkii-ui": "file:../mkii-ui"` and run
+`npm install` here and in the library: Vite already reads that folder. Put a tag back before pushing, because the build
+on GitHub cannot see a local folder, then run `npm install` and `npm run notices`.
+
 ## Build
 
 ```powershell

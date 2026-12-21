@@ -54,7 +54,7 @@ export async function launch(dir, errors = []) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.setDefaultTimeout(6_000);
-  await page.waitForSelector('.app');
+  await page.waitForSelector('.mkii');
   return {
     page,
     errors,
@@ -68,7 +68,7 @@ export async function launch(dir, errors = []) {
     },
     /** Closes the window as the user does, and waits for the program to end. */
     async close() {
-      await page.locator('.wb .x').click();
+      await page.locator('header').getByRole('button', { name: /^(Chiudi|Close)$/ }).click();
       await Promise.race([closed, wait(8_000).then(() => Promise.reject(new Error('The app did not close')))]);
       await browser.close().catch(() => {});
     },
