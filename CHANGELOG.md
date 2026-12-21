@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.2
 
 - Menus, dialogs, screens and the rows of the list move when they come, go or change place. A switch in the settings,
   under Appearance, turns it off; a system that asks for less motion is obeyed
