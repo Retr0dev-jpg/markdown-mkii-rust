@@ -37,9 +37,15 @@ export interface Question {
 
 class Dialogs {
   current = $state.raw<(Question & { answer: (yes: boolean) => void }) | null>(null);
+  /** The question on the screen came right after another one. */
+  follows = false;
+  /** Gives the keyboard back to where it was before the question. Set by the question. */
+  closed: (() => void) | null = null;
+  private left = -Infinity;
 
   ask(question: Question): Promise<boolean> {
     this.close(false);
+    this.follows = performance.now() - this.left < 150;
     return new Promise((resolve) => {
       this.current = { ...question, answer: resolve };
     });
@@ -47,7 +53,11 @@ class Dialogs {
 
   close(yes: boolean): void {
     const open = this.current;
+    if (open) this.left = performance.now();
     this.current = null;
+    // At once: the question may stay on the screen a moment more, while it leaves.
+    this.closed?.();
+    this.closed = null;
     open?.answer(yes);
   }
 }

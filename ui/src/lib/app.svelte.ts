@@ -10,6 +10,7 @@ export type View = 'write' | 'split' | 'read' | 'board';
 export type PanelTab = 'outline' | 'links' | 'versions' | 'details';
 export type Page = 'look' | 'editor' | 'writing' | 'preview' | 'export' | 'keys' | 'labels' | 'security' | 'data' | 'about';
 export type Menu = 'new' | 'headings' | 'insert' | 'more' | 'card' | 'bulk' | null;
+export type Place = 'list' | 'note' | 'library' | 'search' | 'settings';
 
 /** The colours a note can have. The first is none. */
 export const COLOURS = ['', 'rosso', 'arancio', 'giallo', 'verde', 'turchese', 'blu', 'viola', 'rosa'] as const;
@@ -66,13 +67,29 @@ class App {
   /** The command whose shortcut is being chosen: the keys do nothing else. */
   listening = $state<string | null>(null);
   searching = $state(false);
-  menu = $state<Menu>(null);
+  #menu = $state<Menu>(null);
+  /** Gives the keyboard back to where it was before the open menu took it. Set by the menu. */
+  menuClosed: (() => void) | null = null;
   panel = $state(false);
   tab = $state<PanelTab>('outline');
   focus = $state(false);
   sideHidden = $state(false);
   slides = $state.raw<string[] | null>(null);
   print = $state('');
+  /** What a phone shows: one thing at a time. */
+  place = $derived<Place>(this.searching ? 'search' : this.settingsOpen ? 'settings' : this.screen);
+
+  get menu(): Menu {
+    return this.#menu;
+  }
+
+  set menu(next: Menu) {
+    if (next === this.#menu) return;
+    // At once: the menu may stay on the screen a moment more, while it leaves.
+    this.menuClosed?.();
+    this.menuClosed = null;
+    this.#menu = next;
+  }
 
   // The list
   section = $state<Section>('all');

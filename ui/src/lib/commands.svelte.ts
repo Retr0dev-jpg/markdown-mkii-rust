@@ -108,7 +108,7 @@ export function shortcut(id: string): string {
 }
 
 export function available(c: Command): boolean {
-  if (c.id === 'print' && app.mobile) return false;
+  if (c.id === 'print' && !act.canPrint()) return false;
   if (c.id === 'split' && app.kind === 'tel') return false;
   if (c.id === 'lock') return app.vault.unlocked;
   if (c.when === 'pc') return app.kind === 'pc' && !app.mobile;

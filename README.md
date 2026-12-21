@@ -36,7 +36,6 @@ The interface is in Italian and English.
 
 - Sync between devices
 - More than one note open at a time
-- Printing and folder import on Android
 
 The other limits are in [docs/limits.md](docs/limits.md).
 

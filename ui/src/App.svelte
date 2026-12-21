@@ -5,7 +5,7 @@
   import { onMount, untrack } from 'svelte';
 
   import { dropped, leaveApp, newNote, openTitle } from './lib/actions';
-  import { systemBars } from './lib/android';
+  import { printer, systemBars } from './lib/android';
   import { api } from './lib/api';
   import { app } from './lib/app.svelte';
   import { press, search } from './lib/commands.svelte';
@@ -13,6 +13,7 @@
   import { t } from './lib/i18n.svelte';
   import type { IconName } from './lib/icons';
   import { combination } from './lib/keys';
+  import { covered, nav, shade, toast } from './lib/motion';
   import DialogBox from './parts/DialogBox.svelte';
   import Icon from './parts/Icon.svelte';
   import NoteList from './parts/NoteList.svelte';
@@ -28,8 +29,7 @@
   const tel = $derived(app.kind === 'tel');
   const sideOff = $derived(app.sideHidden || app.focus);
 
-  /** What a phone shows: one thing at a time. */
-  const place = $derived(app.searching ? 'search' : app.settingsOpen ? 'settings' : app.screen);
+  const place = $derived(app.place);
 
   const showSide = $derived(pc ? !sideOff : tel ? place === 'library' : app.screen === 'library' && !app.settingsOpen);
   const showList = $derived(!app.settingsOpen && (pc ? !app.focus : tel ? place === 'list' : app.screen !== 'library' && !app.focus));
@@ -79,6 +79,13 @@
       lang: document.documentElement.lang,
     };
     untrack(() => app.editor.configure(wanted));
+  });
+
+  // What comes on the screen moves according to what was there.
+  $effect.pre(() => {
+    const now = { from: app.place, view: app.shown };
+    void app.focus;
+    return () => void Object.assign(nav, now);
   });
 
   // The preview is drawn again when it appears and when its colours or its language change.
@@ -180,13 +187,13 @@
   class:dark={app.dark}
   class:mid={app.narrow}
   class:ns={pc && sideOff}
-  class:menuon={!!app.menu}
   class:mob={app.mobile}
   class:full={!!app.slides}
+  class:still={!app.settings.animations}
   style:--ed="{size[0]}px"
   style:--lh="{size[1]}px"
 >
-  {#if app.menu}<button class="scrim" aria-label={t('closeMenu')} onclick={() => (app.menu = null)}></button>{/if}
+  {#if app.menu}<button class="scrim" aria-label={t('closeMenu')} transition:shade onclick={() => (app.menu = null)}></button>{/if}
 
   {#if pc || !app.mobile}<TopBar slim={!pc} />{/if}
 
@@ -214,7 +221,7 @@
   </div>
 
   {#if tel && place !== 'note'}
-    <nav class="bar" aria-label={t('navigation')}>
+    <nav class="bar" aria-label={t('navigation')} out:covered>
       {#each places as p (p.name)}
         <button class="nv" class:on={place === p.at} class:news={p.name === 'settings' && !!app.update} onclick={p.go}><Icon name={p.icon} /><span>{t(p.name)}</span></button>
       {/each}
@@ -228,11 +235,11 @@
   {#if dialogs.current}{#key dialogs.current}<DialogBox question={dialogs.current} />{/key}{/if}
   {#if toasts.current}
     {@const { text, action } = toasts.current}
-    <div class="toast" role="status">
+    <div class="toast" role="status" transition:toast>
       <span>{text}</span>
       {#if action}<button onclick={() => toasts.act()}>{action.label}</button>{/if}
     </div>
   {/if}
 </div>
 
-{#if app.print}<div id="print" class="app a-{app.settings.accent}"><article class="doc">{@html app.print}</article></div>{/if}
+{#if app.print}<div id="print" class="app a-{app.settings.accent}" class:bare={printer.available}><article class="doc">{@html app.print}</article></div>{/if}

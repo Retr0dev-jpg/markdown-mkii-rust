@@ -75,6 +75,10 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_window_state::Builder::default().skip_initial_state("main").build());
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(files::android::plugin());
+    }
     builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())

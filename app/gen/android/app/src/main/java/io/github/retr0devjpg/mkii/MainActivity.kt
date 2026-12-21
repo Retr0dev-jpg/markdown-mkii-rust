@@ -1,11 +1,18 @@
 package io.github.retr0devjpg.mkii
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintManager
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -23,6 +30,8 @@ class MainActivity : TauriActivity() {
 
   /** The icon the user chose and the launcher does not show yet. */
   @Volatile private var wanted: String? = null
+
+  private var page: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -66,6 +75,35 @@ class MainActivity : TauriActivity() {
   }
 
   /**
+   * Gives the page, as its print styles draw it, to the print service of the system. The page hears `printed`
+   * when the system has finished with it, which can be long after: the sheet has to stay there until then.
+   */
+  private fun print(name: String) {
+    val view = page
+    val tell = { done: Boolean -> view?.evaluateJavascript("dispatchEvent(new CustomEvent('printed', { detail: $done }))", null) }
+    try {
+      val sheets = view!!.createPrintDocumentAdapter(name)
+      val told = object : PrintDocumentAdapter() {
+        override fun onStart() = sheets.onStart()
+
+        override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, stop: CancellationSignal?, answer: LayoutResultCallback?, more: Bundle?) =
+          sheets.onLayout(old, new, stop, answer, more)
+
+        override fun onWrite(pages: Array<out PageRange>?, file: ParcelFileDescriptor?, stop: CancellationSignal?, answer: WriteResultCallback?) =
+          sheets.onWrite(pages, file, stop, answer)
+
+        override fun onFinish() {
+          sheets.onFinish()
+          tell(true)
+        }
+      }
+      (getSystemService(Context.PRINT_SERVICE) as PrintManager).print(name, told, null)
+    } catch (e: Exception) {
+      tell(false)
+    }
+  }
+
+  /**
    * Hands a downloaded package to the installer of the system, which asks the user. Called from Rust,
    * by name: see `proguard-rules.pro`.
    */
@@ -79,6 +117,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onWebViewCreate(webView: WebView) {
+    page = webView
     webView.addJavascriptInterface(Screen(), "androidScreen")
     webView.overScrollMode = View.OVER_SCROLL_NEVER
     val content = findViewById<View>(android.R.id.content)
@@ -120,5 +159,8 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface fun setIcon(id: String) {
       wanted = id
     }
+
+    /** `name` is what the system calls the print, and the file when it becomes a PDF. */
+    @JavascriptInterface fun print(name: String) = runOnUiThread { this@MainActivity.print(name) }
   }
 }

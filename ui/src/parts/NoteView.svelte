@@ -6,6 +6,7 @@
   import { shortcut } from '../lib/commands.svelte';
   import { language, t } from '../lib/i18n.svelte';
   import { shown } from '../lib/keys';
+  import { noteScreen, pane, pop, shade } from '../lib/motion';
   import Board from './Board.svelte';
   import Icon from './Icon.svelte';
   import Locked from './Locked.svelte';
@@ -82,7 +83,7 @@
   </div>
 {/snippet}
 
-<main class="main">
+<main class="main" transition:noteScreen|global>
   {#if app.note && app.id}
     {@const note = app.note}
     <div class="mc">
@@ -122,7 +123,7 @@
           <span class="an">
             <button class="tx2" class:on={app.menu === 'headings'} aria-haspopup="menu" aria-expanded={app.menu === 'headings'} onclick={() => toggle('headings')}><span>{t('headings')}</span><Icon name="down" small /></button>
             {#if app.menu === 'headings'}
-              <div class="pop l" role="menu" use:popup>
+              <div class="pop l" role="menu" use:popup transition:pop>
                 <button class="mi m1" role="menuitem" onclick={format.h1}><span class="sp">{t('h1')}</span><span class="kb">{key('h1')}</span></button>
                 <button class="mi m2" role="menuitem" onclick={format.h2}><span class="sp">{t('h2')}</span><span class="kb">{key('h2')}</span></button>
                 <button class="mi m3" role="menuitem" onclick={format.h3}><span class="sp">{t('h3')}</span><span class="kb">{key('h3')}</span></button>
@@ -146,7 +147,7 @@
           <span class="an">
             <button class="tx2" class:on={app.menu === 'insert'} aria-haspopup="menu" aria-expanded={app.menu === 'insert'} onclick={() => toggle('insert')}><span>{t('insert')}</span><Icon name="down" small /></button>
             {#if app.menu === 'insert'}
-              <div class="pop l" role="menu" use:popup>
+              <div class="pop l" role="menu" use:popup transition:pop>
                 <button class="mi" role="menuitem" onclick={format.noteLink}><Icon name="notes" /><span class="sp">{t('noteLink')}</span></button>
                 <button class="mi" role="menuitem" onclick={attach}><Icon name="image" /><span class="sp">{t('attachment')}</span></button>
                 <button class="mi" role="menuitem" onclick={format.quote}><Icon name="cite" /><span class="sp">{t('quote')}</span></button>
@@ -167,7 +168,7 @@
 
       <div class="panes" class:stack={stacked} bind:clientWidth={room}>
         {#if app.status === 'locked'}<Locked />{/if}
-        {#if app.showSource}<div class="src" role="presentation" bind:this={source} {...lead('text')}></div>{/if}
+        {#if app.showSource}<div class="src" role="presentation" bind:this={source} {...lead('text')} in:pane></div>{/if}
         {#if app.showPreview}<Preview bind:this={preview} onmove={fromPreview} {...lead('preview')} />{/if}
         {#if app.status === 'ready' && app.shown === 'board'}<Board />{/if}
       </div>
@@ -183,7 +184,7 @@
       {/if}
     </div>
     {#if app.panel && !app.focus}
-      {#if tel}<button class="scrim d" aria-label={t('close')} onclick={() => (app.panel = false)}></button>{/if}
+      {#if tel}<button class="scrim d" aria-label={t('close')} transition:shade|global onclick={() => (app.panel = false)}></button>{/if}
       <Panel {note} />
     {/if}
   {:else}

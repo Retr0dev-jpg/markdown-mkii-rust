@@ -5,6 +5,7 @@
   import { type Key, language, t } from '../lib/i18n.svelte';
   import type { IconName } from '../lib/icons';
   import { shown } from '../lib/keys';
+  import { sideScreen } from '../lib/motion';
   import Icon from './Icon.svelte';
   import NewMenu from './NewMenu.svelte';
 
@@ -23,7 +24,7 @@
   <button class="si" class:on aria-current={on ? 'true' : undefined} onclick={() => app.go(section)}><Icon name={icon} /><span class="sp el">{name}</span><span class="kb">{n || ''}</span></button>
 {/snippet}
 
-<nav class="side" aria-label={t('library')}>
+<nav class="side" aria-label={t('library')} transition:sideScreen>
   {#if pc}
     <div class="nw">
       <button class="n1" title="{t('newNote')}  {shown(shortcut('new'), language.current === 'it')}" onclick={newNote}><Icon name="plus" /><span>{t('newNote')}</span></button>

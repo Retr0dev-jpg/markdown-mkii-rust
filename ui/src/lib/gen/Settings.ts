@@ -3,7 +3,11 @@
 /**
  * Every field has a default, so an older or a newer archive always opens.
  */
-export type Settings = { theme: 'auto' | 'light' | 'dark', accent: 'petrolio' | 'blu' | 'prugna' | 'corallo' | 'grafite', density: 'comoda' | 'compatta', lang: 'auto' | 'it' | 'en', rememberWindow: boolean, fontSize: number, lineNumbers: boolean, currentLine: boolean, wrap: boolean, stacked: boolean, minimap: boolean, closeBrackets: boolean, spellcheck: boolean, typewriter: boolean, template: 'blank' | 'starter' | 'zettel', live: boolean, syncScroll: boolean, remoteImages: boolean, htmlDark: boolean, htmlToc: boolean, 
+export type Settings = { theme: 'auto' | 'light' | 'dark', accent: 'petrolio' | 'blu' | 'prugna' | 'corallo' | 'grafite', density: 'comoda' | 'compatta', lang: 'auto' | 'it' | 'en', 
+/**
+ * Menus, screens and lists move when they change.
+ */
+animations: boolean, rememberWindow: boolean, fontSize: number, lineNumbers: boolean, currentLine: boolean, wrap: boolean, stacked: boolean, minimap: boolean, closeBrackets: boolean, spellcheck: boolean, typewriter: boolean, template: 'blank' | 'starter' | 'zettel', live: boolean, syncScroll: boolean, remoteImages: boolean, htmlDark: boolean, htmlToc: boolean, 
 /**
  * Minutes without activity before protected notes lock again.
  */

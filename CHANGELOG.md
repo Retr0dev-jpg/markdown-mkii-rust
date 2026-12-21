@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Menus, dialogs, screens and the rows of the list move when they come, go or change place. A switch in the settings,
+  under Appearance, turns it off; a system that asks for less motion is obeyed
+- Android: a note can be printed, or saved as a PDF, with the print service of the system
+- Android: a folder can be imported, with its folders as categories and its pictures, as on Windows
+
 ## 0.2.0-beta.1
 
 - New icon. On Android the settings offer twenty variants of it

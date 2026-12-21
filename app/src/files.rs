@@ -149,10 +149,69 @@ pub async fn import_folder(app: AppHandle) -> Result<Option<ImportReport>> {
         let folder = folder.into_path().map_err(|e| Error::Invalid(e.to_string()))?;
         with(&app, move |store| transfer::import_tree(store, &Tree::folder(&folder)?)).await.map(Some)
     }
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
+    {
+        let handle = app.clone();
+        let Some(files) = background(move || android::pick_folder(&handle)).await? else { return Ok(None) };
+        let handle = app.clone();
+        with(&app, move |store| transfer::import_tree(store, &android::tree(&handle, files))).await.map(Some)
+    }
+    #[cfg(target_os = "ios")]
     {
         let _ = app;
         Err(Error::Unsupported)
+    }
+}
+
+/// Android gives no path to a folder: `FolderPlugin.kt` shows the folders and lists the files of the chosen one.
+#[cfg(target_os = "android")]
+pub mod android {
+    use std::collections::HashMap;
+
+    use mkii_core::{Error, Result, store::MAX_FILE, transfer::Tree};
+    use serde::Deserialize;
+    use tauri::{
+        AppHandle, Manager, Url, Wry,
+        plugin::{Builder, PluginHandle, TauriPlugin},
+    };
+    use tauri_plugin_dialog::FilePath;
+
+    struct Folders(PluginHandle<Wry>);
+
+    #[derive(Deserialize)]
+    struct Picked {
+        files: Option<Vec<Found>>,
+    }
+
+    #[derive(Deserialize)]
+    pub struct Found {
+        /// Inside the folder, with `/` between the names.
+        path: String,
+        uri: Url,
+    }
+
+    pub fn plugin() -> TauriPlugin<Wry> {
+        Builder::new("folders")
+            .setup(|app, api| {
+                app.manage(Folders(api.register_android_plugin("io.github.retr0devjpg.mkii", "FolderPlugin")?));
+                Ok(())
+            })
+            .build()
+    }
+
+    /// Nothing when the user chooses no folder.
+    pub fn pick_folder(app: &AppHandle) -> Result<Option<Vec<Found>>> {
+        let picked: Picked = app.state::<Folders>().0.run_mobile_plugin("pick", ()).map_err(|e| Error::Invalid(e.to_string()))?;
+        Ok(picked.files)
+    }
+
+    /// The files are read one at a time, and only those the notes need.
+    pub fn tree(app: &AppHandle, files: Vec<Found>) -> Tree<'_> {
+        let places: HashMap<String, Url> = files.into_iter().map(|f| (f.path, f.uri)).collect();
+        let mut paths: Vec<String> = places.keys().cloned().collect();
+        paths.sort();
+        let read = move |path: &str| super::read(app, FilePath::Url(places.get(path).ok_or(Error::NotFound)?.clone()), MAX_FILE);
+        Tree { paths, read: Box::new(read) }
     }
 }
 

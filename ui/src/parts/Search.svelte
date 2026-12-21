@@ -7,6 +7,7 @@
   import { language, t } from '../lib/i18n.svelte';
   import type { IconName } from '../lib/icons';
   import { shown } from '../lib/keys';
+  import { palette, shade } from '../lib/motion';
   import Icon from './Icon.svelte';
 
   interface Result {
@@ -121,8 +122,8 @@
   });
 </script>
 
-{#if app.kind !== 'tel'}<button class="scrim d" aria-label={t('closeSearch')} onclick={() => (app.searching = false)}></button>{/if}
-<div class="spot" role="search" aria-label={t('findAnything')}>
+{#if app.kind !== 'tel'}<button class="scrim d" aria-label={t('closeSearch')} in:shade|global onclick={() => (app.searching = false)}></button>{/if}
+<div class="spot" role="search" aria-label={t('findAnything')} transition:palette>
   <label>
     <Icon name="search" />
     <input type="text" role="combobox" aria-expanded="true" aria-controls="found" aria-activedescendant={chosen ? `f-${chosen.key}` : undefined} autocomplete="off" aria-label={t('findAnything')} placeholder={t('findAnything')} bind:this={input} bind:value={query} oninput={() => (at = 0)} onkeydown={keydown} />

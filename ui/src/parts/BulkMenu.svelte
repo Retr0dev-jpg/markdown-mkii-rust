@@ -4,6 +4,7 @@
   import { app, COLOURS } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import type { IconName } from '../lib/icons';
+  import { pop } from '../lib/motion';
   import Icon from './Icon.svelte';
   import { popup } from './popup';
 
@@ -39,7 +40,8 @@
   </button>
 {/snippet}
 
-<div class="pop up" role="menu" use:popup>
+<!-- Opened again while it was leaving, it starts from its first page. -->
+<div class="pop up" role="menu" use:popup transition:pop onintrostart={() => (view = 'all')}>
   {#if view === 'all'}
     {@render item('checks', t('selectAll'), () => close(() => (app.selected = new Set(app.visible.map((n) => n.id)))))}
     {#if app.kind === 'tel'}{@render item('archive', t(archived ? 'unarchive' : 'archiveNotes'), () => move(notes, 'archived'))}{/if}

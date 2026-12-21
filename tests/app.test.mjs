@@ -135,6 +135,8 @@ test('notes go to the trash, come back and are deleted for ever', async () => {
   await button('Svuota il cestino').click();
   await page.locator('.dlg .yes').click();
   await toast('eliminata');
+  // The row takes a moment to leave.
+  await page.locator('.card').first().waitFor({ state: 'detached' });
   assert.equal((await titles()).length, 0);
   await page.locator('.side .si', { hasText: 'Tutte le note' }).click();
 });

@@ -1,6 +1,7 @@
 /** What the user can do, with its questions and its messages. */
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
+import { printer } from './android';
 import { api, type ImportReport, type Note, type OldArchive, type Patch, type Vault } from './api';
 import { app } from './app.svelte';
 import { dayTitle, isoDay, stamp } from './dates';
@@ -317,21 +318,26 @@ export async function exportHtml(note: Note): Promise<void> {
   });
 }
 
+/** A computer prints from the page, Android through its activity. */
+export const canPrint = () => !app.mobile || printer.available;
+
 /** Draws the note in light colours in a part of the page that only the printer sees. */
 export async function printNote(): Promise<void> {
   app.menu = null;
   app.searching = false;
-  if (app.status !== 'ready' || app.mobile) return;
+  if (app.status !== 'ready' || !canPrint()) return;
   await guard(async () => {
     const { html } = await api.render(app.text, { ...app.look, dark: false });
     const name = document.title;
+    const title = app.note?.title || name;
     app.print = html;
     try {
       await new Promise((done) => setTimeout(done, 60));
       await Promise.all([...document.querySelectorAll<HTMLImageElement>('#print img')].map((i) => i.decode().catch(() => undefined)));
       // The title of the page is the heading of each sheet and the name a PDF is saved with.
-      document.title = app.note?.title || name;
-      window.print();
+      document.title = title;
+      if (printer.available) await printer.print(title);
+      else window.print();
     } finally {
       document.title = name;
       app.print = '';

@@ -3,6 +3,7 @@
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { problem, t } from '../lib/i18n.svelte';
+  import { turn } from '../lib/motion';
   import Icon from './Icon.svelte';
 
   let password = $state('');
@@ -31,7 +32,7 @@
   }
 </script>
 
-<form class="lock" onsubmit={submit}>
+<form class="lock" onsubmit={submit} in:turn>
   <span class="big"><Icon name="lock" /></span>
   <h2>{t('lockedTitle')}</h2>
   <p>{t('lockedText')}</p>

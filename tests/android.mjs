@@ -12,6 +12,8 @@ import { chromium } from 'playwright';
 
 const APP = 'io.github.retr0devjpg.mkii';
 const SECRET = 'una frase lunga e facile 7';
+/** A picture of one dot. */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const BACK = 'input keyevent 4';
 
 const errors = [];
@@ -62,16 +64,20 @@ async function tap(target) {
   const found = target.first();
   await found.waitFor();
   await found.scrollIntoViewIfNeeded();
+  // What is still moving, like a menu that rises, is touched where it stops.
+  await (await found.elementHandle()).waitForElementState('stable');
   const box = await found.boundingBox();
   const ratio = await page.evaluate(() => devicePixelRatio);
   await shell(`input tap ${Math.round((box.x + box.width / 2) * ratio)} ${Math.round((box.y + box.height / 2) * ratio)}`);
   await wait(250);
 }
 
-/** Finds something of the system by its words, such as a file in the list. */
+/** What the system shows, as it describes it. */
+const screen = () => shell('uiautomator dump /sdcard/window.xml >/dev/null 2>&1; cat /sdcard/window.xml');
+
+/** Finds something of the system by its words, such as a file in the list. Words with quotes in them are not found. */
 async function seen(words) {
-  const tree = await shell('uiautomator dump /sdcard/window.xml >/dev/null 2>&1; cat /sdcard/window.xml');
-  const node = tree.match(/<node [^>]*>/g)?.find((n) => [/ text="([^"]*)"/, / content-desc="([^"]*)"/].some((part) => words.test(part.exec(n)[1])));
+  const node = (await screen()).match(/<node [^>]*>/g)?.find((n) => [/ text="([^"]*)"/, / content-desc="([^"]*)"/].some((part) => words.test(part.exec(n)?.[1] ?? '')));
   return node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
 }
 
@@ -91,6 +97,17 @@ async function pick(name) {
   await touch(words);
 }
 
+/** Chooses a folder of the downloads in the dialog of the system, and lets the app read it. */
+async function pickFolder(name) {
+  await until('The list of the folders', async () => (await shell('dumpsys activity activities | grep -i resumed')).includes('documentsui'));
+  const words = new RegExp(`^${name}$`);
+  // The dialog opens where it was left: in the folder, beside it, or at the top of the storage.
+  if (!(await seen(words))) await touch(/^Downloads?$/);
+  await touch(words);
+  await touch(/^(Use this folder|Usa questa cartella)$/i);
+  await touch(/^(Allow|Consenti)$/i);
+}
+
 const button = (name) => page.getByRole('button', { name, exact: true });
 const menu = (name) => page.getByRole('menuitem', { name });
 const type = (words) => shell(`input text '${words.replaceAll(' ', '%s')}'`);
@@ -98,7 +115,8 @@ const text = () => page.evaluate(() => [...document.querySelectorAll('.cm-line')
 const saved = () => page.waitForFunction(() => document.querySelector('.nh .kb')?.textContent.trim() === 'Salvato');
 const toast = (words) => page.locator('.toast', { hasText: words }).waitFor();
 const card = (title) => page.locator('.card', { hasText: title });
-const list = () => until('The list', async () => (await page.locator('.fab').count()) || (await shell(BACK), await wait(500), false));
+// A list that a note is covering is still there for a moment: it does not count.
+const list = () => until('The list', async () => (await page.locator('.fab:not([inert] *)').count()) || (await shell(BACK), await wait(500), false));
 const keyboard = async () => (await shell('dumpsys input_method')).includes('mInputShown=true');
 
 before(async () => {
@@ -158,6 +176,7 @@ test('nothing is lost when the system ends the app', async () => {
   await tap(card('Dal telefono'));
   await tap(button('Scrivi'));
   await tap(page.locator('.cm-line').last());
+  await until('The keyboard', keyboard);
   await shell('input keyevent 123');
   await type(' ultima');
   await shell('input keyevent 3');
@@ -205,6 +224,8 @@ test('a long touch selects notes', async () => {
 test('the selected notes are changed from a sheet that stays on the screen', async () => {
   await longTouch(card('Dal telefono'));
   await tap(button('Azioni sulle note selezionate'));
+  // It is measured where it stops, not while it rises.
+  await (await page.locator('.pop').elementHandle()).waitForElementState('stable');
   const sheet = await page.locator('.pop').boundingBox();
   const screen = await page.evaluate(() => innerHeight);
   assert.ok(sheet.y >= 0 && sheet.height > 200 && sheet.y + sheet.height <= screen + 1, `the sheet goes from ${sheet.y} for ${sheet.height} on a screen of ${screen}`);
@@ -234,12 +255,61 @@ test('the icon in the launcher changes when the app leaves the screen', async ()
 });
 
 test('a file becomes a note', async () => {
+  // A file written again keeps its old date in the list of the system, and newer ones push it out of sight.
+  await shell('rm -f /sdcard/Download/prova-mkii.md');
   await shell("printf '# Dal file\\n\\nciao à\\n' > /sdcard/Download/prova-mkii.md");
   await tap(button('Modelli e importazione'));
   await tap(menu('Importa file'));
   await pick('prova-mkii.md');
   await card('Dal file').waitFor();
   assert.match(await card('Dal file').textContent(), /ciao à/);
+});
+
+test('a folder becomes notes, with its folders as categories and with its pictures', async () => {
+  const folder = '/sdcard/Download/mkii-cartella';
+  await shell(`rm -rf ${folder}; mkdir -p ${folder}/Viaggi ${folder}/.nascosta`);
+  // Long enough to need more than one sheet when it is printed.
+  await shell(`{ printf '# Lista\\n\\nVedi [Roma](Viaggi/roma.md).\\n'; for i in $(seq 90); do printf '\\nRiga %s\\n' $i; done; } > ${folder}/lista.md`);
+  await shell(`printf '# Roma\\n\\n![piazza](foto.png)\\n' > ${folder}/Viaggi/roma.md`);
+  await shell(`echo ${PNG} | base64 -d > ${folder}/Viaggi/foto.png`);
+  await shell(`printf '# Nascosta\\n' > ${folder}/.nascosta/nascosta.md`);
+  // The message about the file of the last test lies over the lower part of the menu.
+  await page.locator('.toast').waitFor({ state: 'detached' });
+  await tap(button('Modelli e importazione'));
+  await tap(menu('Importa cartella'));
+  await pickFolder('mkii-cartella');
+  await toast('Note importate: 2');
+  assert.equal(await card('Nascosta').count(), 0);
+
+  await tap(page.locator('.bar .nv').nth(2));
+  await tap(page.locator('.side .si', { hasText: 'Viaggi' }));
+  await card('Roma').waitFor();
+  assert.equal(await card('Lista').count(), 0);
+  await tap(card('Roma'));
+  await tap(button('Leggi'));
+  await page.waitForFunction(() => document.querySelector('.doc img')?.naturalWidth === 1);
+  await tap(button('Scrivi'));
+  await list();
+  await tap(page.locator('.bar .nv').nth(2));
+  await tap(page.locator('.side .si', { hasText: 'Tutte le note' }));
+  await tap(card('Lista'));
+  assert.match(await text(), /Vedi \[\[Roma\]\]\./);
+  await list();
+});
+
+test('a note is given to the print service of the system', async () => {
+  await tap(card('Lista'));
+  await tap(button('Altre azioni'));
+  await tap(menu('Stampa'));
+  await until('The print dialog', async () => (await shell('dumpsys activity activities | grep -i resumed')).includes('printspooler'));
+  // The preview numbers the sheets it was given. The screen of the app would be one; this note needs more.
+  const sheets = await until('The preview', async () => / text="1\/(\d+)"/.exec(await screen())?.[1]);
+  assert.ok(Number(sheets) > 1, sheets);
+  // The sheet stays in the page as long as the system may ask for it again, and then goes.
+  assert.equal(await page.locator('#print .doc').count(), 1);
+  await shell(BACK);
+  await page.locator('#print').waitFor({ state: 'detached' });
+  await list();
 });
 
 test('a backup is written where the user wants and brings the notes back', async () => {

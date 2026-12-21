@@ -3,6 +3,7 @@
   import type { Task } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
+  import { pane } from '../lib/motion';
 
   /** One column for each heading with tasks, in the order of the note. */
   const columns = $derived.by(() => {
@@ -16,7 +17,7 @@
   });
 </script>
 
-<div class="bd">
+<div class="bd" in:pane>
   {#each columns as c (c.at)}
     <section class="bc">
       <h3><span>{c.name}</span><span class="mut">{c.tasks.filter((k) => k.done).length}/{c.tasks.length}</span></h3>

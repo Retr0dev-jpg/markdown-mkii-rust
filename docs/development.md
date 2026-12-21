@@ -51,10 +51,11 @@ it: without it nobody can update an installed app. The Windows installer is not 
 | `npm test` | Saving queue, dates, editing commands, shortcuts. |
 | `npm run check` | Types and accessibility of the interface. |
 | `npm run test:app` | The real Windows app, driven through the debugging port of WebView2, file dialogs included. |
-| `npm run test:android` | The real Android app on an emulator or phone connected with adb: keyboard, back button, files, sharing, protection. |
+| `npm run test:android` | The real Android app on an emulator or phone connected with adb: keyboard, back button, files, folders, printing, sharing, protection. |
 
 `npm run test:app` uses the app in `target`, release first. Build one with `npm run tauri build -- --no-bundle`, adding
 `--debug` for a quicker build, or give its path in `MKII_APP`. `MKII_SHOTS` is a folder for pictures of the failures.
+Each start of the app takes the keyboard: leave it alone until the tests end, or what you type lands in them.
 
 The tests of the updates run only on a debug build: it reads the releases from the address in `MKII_UPDATE_URL`, where
 the tests put a small server in the place of GitHub. One of them offers an installer with a made-up signature, which the
@@ -69,14 +70,19 @@ adb install -r app/gen/android/app/build/outputs/apk/universal/debug/app-univers
 npm run test:android
 ```
 
+The debug package is well over a gigabyte: if the device has no room for the new one beside the old, remove the app
+first with `adb uninstall io.github.retr0devjpg.mkii`. An emulator started with `-no-window` needs `-gpu host` too, or it
+draws in software and the system ends the app for lack of memory.
+
 Windows Hello, the biometrics of a phone and printing need a person: try them by hand before a release. An emulator can
 play the finger with `adb emu finger touch 1`.
 
 ## The Android project
 
 `app/gen/android` was created by Tauri and then changed, so do not create it again. Ours are `MainActivity.kt` (system bars,
-keyboard, protected screen, the icon in the launcher, the start of an update), the version in `build.gradle.kts`, the
-manifest (no cloud backup, one `<activity-alias>` for each icon), the icons, the colours and `data_rules.xml`.
+keyboard, protected screen, the icon in the launcher, printing, the start of an update), `FolderPlugin.kt` (the folder to
+import), the version in `build.gradle.kts`, the manifest (no cloud backup, one `<activity-alias>` for each icon), the icons,
+the colours and `data_rules.xml`.
 
 ## Icons
 

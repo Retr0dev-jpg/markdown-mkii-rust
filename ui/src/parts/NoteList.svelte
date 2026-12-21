@@ -5,6 +5,7 @@
   import { type Group, groupOf, shortDate } from '../lib/dates';
   import { type Key, language, t } from '../lib/i18n.svelte';
   import type { IconName } from '../lib/icons';
+  import { listScreen, row, shift, turn, unfold } from '../lib/motion';
   import BulkMenu from './BulkMenu.svelte';
   import Icon from './Icon.svelte';
   import NewMenu from './NewMenu.svelte';
@@ -25,14 +26,14 @@
   let list: HTMLElement;
   let limit = $state(STEP);
 
-  const groups = $derived.by(() => {
+  /** The notes with the name of each group before its first one: one list, so a row can move across the groups. */
+  const rows = $derived.by(() => {
     const now = Date.now();
-    const found: { name: Group; notes: Note[] }[] = [];
+    const found: { key: string; group: Group; note?: Note }[] = [];
     for (const note of app.visible.slice(0, limit)) {
-      const name = groupOf(note.updated, now);
-      const last = found.at(-1);
-      if (last?.name === name) last.notes.push(note);
-      else found.push({ name, notes: [note] });
+      const group = groupOf(note.updated, now);
+      if (found.at(-1)?.group !== group) found.push({ key: `:${group}`, group });
+      found.push({ key: note.id, group, note });
     }
     return found;
   });
@@ -132,7 +133,7 @@
   const iconOf = (n: Note) => (app.selecting ? 'check' : n.protected ? 'lock' : n.kind) as IconName;
 </script>
 
-<section class="list" aria-label={t('noteList')}>
+<section class="list" aria-label={t('noteList')} transition:listScreen|global>
   <div class="lh">
     <h2 class="el">{title}</h2>
     <span class="kb">{app.visible.length}</span>
@@ -151,7 +152,7 @@
   </div>
   {#if app.filtering}
     <!-- svelte-ignore a11y_autofocus -->
-    <label class="sf2"><Icon name="search" small /><input type="text" autofocus aria-label={t('filterHint')} placeholder={t('filterHint')} bind:value={app.query} /></label>
+    <label class="sf2" transition:unfold><Icon name="search" small /><input type="text" autofocus aria-label={t('filterHint')} placeholder={t('filterHint')} bind:value={app.query} /></label>
   {/if}
   {#if tel}
     <div class="lh2">
@@ -160,25 +161,29 @@
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ls" bind:this={list} onkeydown={keydown}>
-    {#each groups as g (g.name)}
-      <div class="gl">{t(g.name)}</div>
-      {#each g.notes as n (n.id)}
-        {@const picked = app.selected.has(n.id)}
-        <button class="card" class:on={app.selecting ? picked : !tel && n.id === app.id} aria-pressed={app.selecting ? picked : undefined} aria-current={!app.selecting && n.id === app.id ? 'true' : undefined} onclick={(e) => click(e, n)} oncontextmenu={(e) => contextmenu(e, n)}>
-          <span class="tile {app.selecting ? (picked ? 'sel' : 'uns') : n.color ? `c-${n.color}` : ''}"><Icon name={iconOf(n)} /></span>
-          <span class="cb">
-            <span class="row"><span class="ct el sp">{app.titleOf(n)}</span><span class="kb">{shortDate(n.updated, language.current, t('yesterday'))}</span></span>
-            <span class="row"><span class="cx el sp">{excerpt(n)}</span>{#if n.favorite}<span class="st2"><Icon name="star" small filled /></span>{/if}</span>
-          </span>
-        </button>
-      {/each}
+    {#each rows as r (r.key)}
+      <div class="rw" animate:shift transition:row>
+        {#if r.note}
+          {@const n = r.note}
+          {@const picked = app.selected.has(n.id)}
+          <button class="card" class:on={app.selecting ? picked : !tel && n.id === app.id} aria-pressed={app.selecting ? picked : undefined} aria-current={!app.selecting && n.id === app.id ? 'true' : undefined} onclick={(e) => click(e, n)} oncontextmenu={(e) => contextmenu(e, n)}>
+            <span class="tile {app.selecting ? (picked ? 'sel' : 'uns') : n.color ? `c-${n.color}` : ''}"><Icon name={iconOf(n)} /></span>
+            <span class="cb">
+              <span class="row"><span class="ct el sp">{app.titleOf(n)}</span><span class="kb">{shortDate(n.updated, language.current, t('yesterday'))}</span></span>
+              <span class="row"><span class="cx el sp">{excerpt(n)}</span>{#if n.favorite}<span class="st2"><Icon name="star" small filled /></span>{/if}</span>
+            </span>
+          </button>
+        {:else}
+          <div class="gl">{t(r.group)}</div>
+        {/if}
+      </div>
     {:else}
       <div class="empty">{t(app.query.trim() ? 'noMatch' : app.section === 'all' ? 'firstNote' : 'noNotes')}</div>
     {/each}
     {#if app.visible.length > limit}{#key limit}<div use:more></div>{/key}{/if}
   </div>
   {#if app.selecting}
-    <div class="bulk">
+    <div class="bulk" in:turn>
       <span class="sp el">{chosen.length === 1 ? t('selectedOne') : t('selectedMany', { n: chosen.length })}</span>
       {#if app.section === 'trash'}
         <button class="ib" aria-label={t('selectAll')} title={t('selectAll')} onclick={selectAll}><Icon name="checks" /></button>

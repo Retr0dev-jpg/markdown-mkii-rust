@@ -60,10 +60,30 @@ every web view does.
 
 The colours come from one hue and one intensity in CSS (`oklch`), so an accent colour also tints the background.
 
+## Motion
+
+What comes, goes or changes place uses the transitions of Svelte, all in `lib/motion.ts`. Each is decided when it starts,
+from the size of the screen and from what the app showed before: on a phone a note slides over the list and menus rise as
+sheets, on a wide window they only fade and drift a little. States that change in place, such as a switch, are CSS
+transitions in `app.css`.
+
+The `animations` setting, or a system that asks for less motion, makes every transition last nothing and puts `still` on
+`.app`, which stops the CSS ones. Closing a menu or a dialog gives the focus back at once, not when it has finished leaving,
+and nothing that saves or types waits for a movement. The sheet for printing never moves.
+
 ## Files
 
 Dialogs open in Rust. On Windows a file is written beside its destination and then renamed; on Android the system gives an
 address, written through the file plugin. A restore first copies the current archive to `before-restore.mkii`.
+
+A folder to import is walked from its path on Windows. Android gives no path: `FolderPlugin.kt` opens the folders of the
+system and lists the files of the chosen one, and Rust reads those the notes need, one at a time, through the file plugin.
+
+## Printing
+
+The note is drawn again in light colours in `#print`, a part of the page that only the print styles show. On Windows the
+web view prints the page. On Android it has no print command: `MainActivity.kt` gives the page to the print service of the
+system, and tells the page when the system no longer needs the sheet.
 
 ## New versions
 

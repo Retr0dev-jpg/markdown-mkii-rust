@@ -4,6 +4,7 @@
   import { copy } from '../lib/actions';
   import { dialogs, type Question } from '../lib/dialog.svelte';
   import { problem, t } from '../lib/i18n.svelte';
+  import { dialog, dialogShade, hurry } from '../lib/motion';
   import Icon from './Icon.svelte';
 
   let props: { question: Question } = $props();
@@ -31,7 +32,7 @@
     try {
       await question.act?.($state.snapshot(values));
       // The work may have closed this question already, for example by locking the notes.
-      if (dialogs.current && box.isConnected) dialogs.close(true);
+      if (dialogs.current === question) dialogs.close(true);
     } catch (error) {
       wrong = problem(error);
       busy = false;
@@ -62,12 +63,14 @@
     const field = box.querySelector<HTMLInputElement>('input, textarea');
     (field ?? box.querySelector<HTMLElement>(question.danger ? '.no' : '.yes'))?.focus();
     if (field && 'select' in field) field.select();
-    return () => before?.isConnected && before.focus({ preventScroll: true });
+    dialogs.closed = () => before?.isConnected && before.focus({ preventScroll: true });
+    // A question that is still leaving must not stand beside this one.
+    for (const old of document.querySelectorAll<HTMLElement>('.veil')) if (old !== box.parentElement) hurry(old);
   });
 </script>
 
-<div class="veil">
-  <div class="dlg" class:wide={question.html !== undefined} class:brief={question.brief} role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="dlg-title" bind:this={box} onkeydown={keydown}>
+<div class="veil" transition:dialogShade|global>
+  <div class="dlg" class:wide={question.html !== undefined} class:brief={question.brief} role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="dlg-title" bind:this={box} onkeydown={keydown} transition:dialog|global>
   <form onsubmit={submit}>
     <h2 id="dlg-title">{question.title}</h2>
     {#if question.text}<p>{question.text}</p>{/if}

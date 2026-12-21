@@ -18,6 +18,8 @@ pub struct Settings {
     pub density: String,
     #[ts(type = "'auto' | 'it' | 'en'")]
     pub lang: String,
+    /// Menus, screens and lists move when they change.
+    pub animations: bool,
     pub remember_window: bool,
 
     pub font_size: u32,
@@ -59,6 +61,7 @@ impl Default for Settings {
             accent: "petrolio".into(),
             density: "comoda".into(),
             lang: "auto".into(),
+            animations: true,
             remember_window: true,
             font_size: 14,
             line_numbers: true,

@@ -17,7 +17,8 @@ try {
   // Nothing is drawn before the settings are known, so the colours never change under the eyes.
   systemBars.follow();
   await start();
-  if (root) mount(App, { target: root });
+  // The app is simply there when it opens: its parts move only afterwards.
+  if (root) mount(App, { target: root, intro: false });
 } catch (error) {
   if (root) root.textContent = problem(error);
   await api.windowReady();
