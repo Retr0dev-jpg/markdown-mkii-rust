@@ -100,7 +100,6 @@
   onback={() => (app.settingsOpen = false)}
   backLabel={t('backToNotes')}
   pageBackLabel={t('backToSettings')}
-  arrows={false}
 >
   {#if app.page === 'look'}
     <SettingsGroup title={t('colors')}>
